@@ -1,0 +1,57 @@
+---
+/** The day's source in all three languages, straight from the solution folders. */
+import { Code } from "astro:components";
+
+interface Props {
+  day: number;
+}
+const { day } = Astro.props;
+const pad = String(day).padStart(2, "0");
+// import.meta.glob options must be inline literals (Vite analyzes them statically).
+const sources: [string, string, string, Record<string, unknown>][] = [
+  ["python", "Python", "py", import.meta.glob("../../../python/aoc/day*.py", { query: "?raw", import: "default", eager: true })],
+  ["js", "TypeScript", "ts", import.meta.glob("../../../js/src/days/day*.ts", { query: "?raw", import: "default", eager: true })],
+  ["rust", "Rust", "rs", import.meta.glob("../../../rust/src/days/day*.rs", { query: "?raw", import: "default", eager: true })],
+];
+const tabs = sources
+  .map(([id, label, ext, files]) => ({
+    id,
+    label,
+    lang: ext === "py" ? "python" : ext === "ts" ? "typescript" : "rust",
+    code: Object.entries(files).find(([p]) => p.endsWith(`day${pad}.${ext}`))?.[1] as string | undefined,
+  }))
+  .filter((t) => t.code);
+---
+
+<div class="codetabs" data-codetabs>
+  <div class="tablist" role="tablist">
+    {tabs.map((t, i) => <button role="tab" class={`tab lang-${t.id}`} aria-selected={i === 0 ? "true" : "false"} data-tab={t.id}>{t.label}</button>)}
+  </div>
+  {tabs.map((t, i) => (
+    <div class="panel" data-panel={t.id} hidden={i !== 0}>
+      <Code code={t.code!} lang={t.lang as any} themes={{ light: "github-light", dark: "github-dark" }} />
+    </div>
+  ))}
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>("[data-codetabs]").forEach((root) => {
+    const tabs = root.querySelectorAll<HTMLButtonElement>("[data-tab]");
+    tabs.forEach((tab) =>
+      tab.addEventListener("click", () => {
+        tabs.forEach((t) => t.setAttribute("aria-selected", String(t === tab)));
+        root.querySelectorAll<HTMLElement>("[data-panel]").forEach((p) => (p.hidden = p.dataset.panel !== tab.dataset.tab));
+      }),
+    );
+  });
+</script>
+
+<style>
+  .tablist { display: flex; gap: 0.3rem; margin-top: 1rem; }
+  .tab {
+    font: inherit; font-size: 0.88rem; cursor: pointer; padding: 0.35rem 0.9rem; color: var(--muted);
+    background: none; border: 1px solid transparent; border-bottom: 3px solid transparent;
+  }
+  .tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--lang); font-weight: 600; }
+  .panel :global(pre) { margin-top: 0.3rem; max-height: 34rem; }
+</style>

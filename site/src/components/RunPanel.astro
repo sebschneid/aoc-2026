@@ -1,0 +1,124 @@
+---
+/** Runs every solution in all three languages in the browser (Web Worker). */
+interface Props {
+  day: number;
+  names: string[];
+}
+const { day, names } = Astro.props;
+const pad = String(day).padStart(2, "0");
+const expectedFiles = import.meta.glob("../../../samples/day*.json", { import: "default", eager: true });
+const expected = Object.entries(expectedFiles).find(([p]) => p.endsWith(`day${pad}.json`))?.[1] ?? {};
+const LANGS = [
+  { id: "python", label: "Python", note: "Pyodide" },
+  { id: "js", label: "JavaScript", note: "native" },
+  { id: "rust", label: "Rust", note: "WASM" },
+];
+---
+
+<div class="card runpanel" data-day={day} data-names={JSON.stringify(names)} data-expected={JSON.stringify(expected)}>
+  <div class="buttons">
+    {LANGS.map((l) => <button class={`btn lang-${l.id}`} data-run={l.id}>Run {l.label}</button>)}
+    <button class="btn primary" data-run="all">Run all</button>
+    <button class="btn" data-stop disabled>Stop</button>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>solution</th>
+          {LANGS.map((l) => <th class={`lang-${l.id}`}><span class="dot"></span>{l.label} <span class="muted">({l.note})</span></th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {names.map((n) => (
+          <tr>
+            <td class="mono">{n}</td>
+            {LANGS.map((l) => <td class="cell mono" data-cell={`${l.id}:${n}`}>–</td>)}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <p class="status muted" data-status>Browser timings are illustrative only: WASM and Pyodide differ from native — see the benchmarks below.</p>
+</div>
+
+<script>
+  import { Runner } from "../runner/client";
+  import { NOT_AVAILABLE, type Lang } from "../runner/protocol";
+  import { currentInput } from "../lib/input";
+
+  const root = document.querySelector<HTMLElement>(".runpanel")!;
+  const day = Number(root.dataset.day);
+  const names: string[] = JSON.parse(root.dataset.names!);
+  const expected: Record<string, string> = JSON.parse(root.dataset.expected!);
+  const statusEl = root.querySelector<HTMLElement>("[data-status]")!;
+  const stopBtn = root.querySelector<HTMLButtonElement>("[data-stop]")!;
+  const runBtns = root.querySelectorAll<HTMLButtonElement>("[data-run]");
+  const cell = (lang: string, name: string) => root.querySelector<HTMLElement>(`[data-cell="${lang}:${name}"]`)!;
+
+  const runner = new Runner((lang, text) => (statusEl.textContent = `${lang}: ${text}`));
+  let busy = false;
+
+  async function runLang(lang: Lang, input: string, source: string): Promise<boolean> {
+    for (const name of names) {
+      const el = cell(lang, name);
+      el.className = "cell mono running";
+      el.textContent = "…";
+      try {
+        const { answer, ms } = await runner.run(lang, day, name, input);
+        const want = source === "sample" ? expected[name.split("_")[0]] : undefined;
+        const mark = want === undefined ? "" : answer === want ? " ✓" : ` ✗ (want ${want})`;
+        el.className = `cell mono ${mark.includes("✗") ? "bad" : "done"}`;
+        el.innerHTML = `<b></b><small></small>`;
+        el.querySelector("b")!.textContent = answer + mark;
+        el.querySelector("small")!.textContent = `${ms < 1 ? ms.toFixed(3) : ms.toFixed(1)} ms`;
+      } catch (err) {
+        if ((err as Error).message === NOT_AVAILABLE) {
+          el.className = "cell mono na";
+          el.textContent = "—";
+          continue;
+        }
+        el.className = "cell mono bad";
+        el.textContent = (err as Error).message;
+        if ((err as Error).message === "stopped") return false;
+      }
+    }
+    return true;
+  }
+
+  async function run(which: string): Promise<void> {
+    if (busy) return;
+    const { text, source } = currentInput(day);
+    if (!text.trim()) {
+      statusEl.textContent = "No input — paste your puzzle input above or switch to the sample.";
+      return;
+    }
+    busy = true;
+    runBtns.forEach((b) => (b.disabled = true));
+    stopBtn.disabled = false;
+    const langs: Lang[] = which === "all" ? ["js", "rust", "python"] : [which as Lang];
+    for (const lang of langs) if (!(await runLang(lang, text, source))) break;
+    busy = false;
+    runBtns.forEach((b) => (b.disabled = false));
+    stopBtn.disabled = true;
+  }
+
+  runBtns.forEach((b) => (b.onclick = () => run(b.dataset.run!)));
+  stopBtn.onclick = () => {
+    runner.stop();
+    statusEl.textContent = "Stopped (runtimes will reload on next run).";
+  };
+</script>
+
+<style>
+  .buttons { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.8rem; }
+  .btn[class*="lang-"] { border-left: 4px solid var(--lang); }
+  .dot { display: inline-block; width: 0.6em; height: 0.6em; border-radius: 50%; background: var(--lang); margin-right: 0.35em; }
+  .cell { min-width: 9rem; }
+  .cell :global(b) { display: block; font-weight: 600; }
+  .cell :global(small) { color: var(--muted); }
+  .cell.running { color: var(--muted); }
+  .cell.bad { color: var(--err); }
+  .cell.na { color: var(--muted); }
+  .status { font-size: 0.82rem; margin: 0.6rem 0 0; }
+</style>

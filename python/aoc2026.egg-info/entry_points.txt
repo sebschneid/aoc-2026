@@ -1,0 +1,2 @@
+[console_scripts]
+aoc = aoc.cli:main

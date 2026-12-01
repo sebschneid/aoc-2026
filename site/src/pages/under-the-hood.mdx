@@ -1,0 +1,71 @@
+---
+layout: ../layouts/Prose.astro
+title: Under the hood
+---
+
+How one static page runs the same solution in three languages, with no server.
+
+## Repository layout
+
+```
+inputs/        your puzzle inputs (gitignored, never published)
+samples/       self-made sample inputs + expected answers (tests in all languages)
+python/aoc/    dayXX.py    → SOLUTIONS = {"part1": …, "part2": …, "part2_naive": …}
+js/src/days/   dayXX.ts    → export const solutions = {…}; export function trace(…)
+rust/src/days/ dayXX.rs    → pub const SOLUTIONS: &[(&str, Solution)]
+bench/         run.py (native benchmarks) + results/dayXX.json (timings only)
+site/          this Astro site
+```
+
+Every language uses the same contract: **named solutions** that take the raw input text and return the answer.
+Variants like `part2_naive` sit next to the optimized version, so they can be compared.
+
+## In the browser: one Web Worker, three runtimes
+
+Solutions run in a [Web Worker](https://developer.mozilla.org/docs/Web/API/Web_Workers_API), a background thread,
+so a slow solution can't freeze the page. **Stop** simply kills the worker.
+
+**JavaScript** is the simplest: Vite bundles `js/src` into the worker and calls the function directly.
+
+**Python via Pyodide.** [Pyodide](https://pyodide.org) is the real CPython interpreter compiled to WebAssembly
+with Emscripten. On the first run, the worker downloads it (~10 MB, then cached by the browser), writes our `dayXX.py` files
+(bundled as plain strings) into Pyodide's *virtual filesystem*, and imports them as a normal package:
+
+```js
+const py = await loadPyodide({ indexURL: CDN });
+py.FS.writeFile("/home/pyodide/aoc/day00.py", source);   // in-memory filesystem
+const run = py.globals.get("_aoc_run");                  // Python function as a JS proxy
+const result = run(0, "part1", input);                   // returns a PyProxy
+const [answer, ms] = result.toJs(); result.destroy();    // convert, then free it
+```
+
+Expect CPython-in-WASM to run about 1.5–3× slower than native CPython. Packages like numpy or pandas can be loaded with `pyodide.loadPackage`
+(several MB each).
+
+**Rust via WebAssembly, written by hand.** `cargo build --target wasm32-unknown-unknown` produces a ~40 KB `.wasm`
+file. Most projects use `wasm-bindgen` to generate the JS glue, but here it's written by hand to show what that glue does.
+WASM functions can only exchange **numbers**, so strings travel through the module's linear memory:
+
+1. JS calls `alloc(len)` (exported by Rust) and copies the UTF-8 input bytes to that address.
+2. JS calls `solve(day, namePtr, nameLen, inputPtr, inputLen)`.
+3. Rust returns the location of the answer packed into one 64-bit integer, `(ptr << 32) | len`, which arrives in JS as a `BigInt`.
+4. JS decodes the bytes and frees all three buffers with `dealloc`.
+
+See `rust/src/wasm.rs` and `site/src/runner/worker.ts`; together they're under 100 lines.
+
+## Native benchmarks
+
+Browser timings are only illustrative. The real comparison runs locally with `npm run bench -- <day>`: each
+language's CLI times its solutions **in-process** (excluding interpreter startup and compile time), all languages
+must agree on the answers, and only timings are written to `bench/results/`.
+
+## Visualizations
+
+The JS solution exposes a `trace(input)` function that records what the algorithm does, for example BFS visit order and
+distances. A small `Player` replays these frames on a canvas, with play/pause, stepping, scrubbing and speed control.
+Grid, graph and interval puzzles share the same building blocks.
+
+## Puzzle inputs stay private
+
+Advent of Code asks people not to publish inputs or puzzle texts. Inputs live in the gitignored `inputs/` folder.
+The site ships only self-made samples, and anything you paste stays in your browser's `localStorage`.

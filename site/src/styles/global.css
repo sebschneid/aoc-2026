@@ -1,0 +1,108 @@
+:root {
+  --bg: #f7f6f2;
+  --surface: #ffffff;
+  --surface-2: #efede6;
+  --text: #1d1f24;
+  --muted: #5d6270;
+  --border: #dcd9cf;
+  --accent: #b7791f;
+  --accent-soft: #f3e3c2;
+  --link: #1f6f8b;
+  --ok: #2f855a;
+  --err: #c53030;
+  --py: #3572a5;
+  --js: #b58900;
+  --rs: #c4572a;
+  /* viz */
+  --wall: #c9c5b9;
+  --floor: #ffffff;
+  --path: #d6336c;
+  --hop: #7048e8;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1218;
+    --surface: #161a22;
+    --surface-2: #1d222c;
+    --text: #e6e8ee;
+    --muted: #9aa1b2;
+    --border: #2a303c;
+    --accent: #f5c542;
+    --accent-soft: #3a3220;
+    --link: #6cc3e0;
+    --ok: #68d391;
+    --err: #fc8181;
+    --py: #6ea8dc;
+    --js: #f0d050;
+    --rs: #f08a5d;
+    --wall: #2b313d;
+    --floor: #12161d;
+    --path: #ff6b9a;
+    --hop: #b197fc;
+    color-scheme: dark;
+  }
+  :root:not([data-theme="light"]) .astro-code,
+  :root:not([data-theme="light"]) .astro-code span {
+    color: var(--shiki-dark) !important;
+    background-color: var(--shiki-dark-bg) !important;
+  }
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.6 var(--sans);
+}
+a { color: var(--link); }
+code, pre, kbd { font-family: var(--mono); font-size: 0.9em; }
+:not(pre) > code { background: var(--surface-2); padding: 0.1em 0.35em; border-radius: 4px; }
+pre.astro-code { padding: 1rem; border-radius: 8px; overflow-x: auto; border: 1px solid var(--border); font-size: 0.85rem; line-height: 1.5; }
+h1, h2, h3 { line-height: 1.25; }
+h2 { margin-top: 2.5rem; border-bottom: 1px solid var(--border); padding-bottom: 0.3rem; }
+table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+th, td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+blockquote { margin: 1rem 0; padding: 0.6rem 1rem; border-left: 3px solid var(--accent); background: var(--surface); border-radius: 0 6px 6px 0; }
+blockquote p { margin: 0.3rem 0; }
+
+main { max-width: 920px; margin: 0 auto; padding: 1.5rem 16px 4rem; }
+.site-header {
+  display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; align-items: center; justify-content: space-between;
+  padding: 0.8rem 16px; border-bottom: 1px solid var(--border); background: var(--surface);
+}
+.site-header nav { display: flex; gap: 1rem; }
+.site-header a { text-decoration: none; color: var(--text); }
+.site-header nav a { color: var(--muted); }
+.site-header nav a:hover { color: var(--text); }
+.brand { font-weight: 700; font-family: var(--mono); }
+.star { color: var(--accent); }
+.dim { color: var(--muted); font-weight: 400; }
+.site-footer { max-width: 920px; margin: 0 auto; padding: 1.5rem 16px 3rem; color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--border); }
+
+.eyebrow { font-family: var(--mono); color: var(--accent); margin: 0; display: flex; gap: 1rem; }
+.day h1 { margin: 0.2rem 0 0.4rem; font-size: 2.1rem; }
+.tags { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 1.5rem; }
+.tags li { font-size: 0.78rem; font-family: var(--mono); padding: 0.1rem 0.55rem; border-radius: 999px; background: var(--accent-soft); }
+.day-nav { display: flex; justify-content: space-between; margin-top: 3rem; font-family: var(--mono); }
+
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1rem; margin: 1rem 0; }
+.btn {
+  font: inherit; font-size: 0.88rem; cursor: pointer; padding: 0.35rem 0.8rem; border-radius: 6px;
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+}
+.btn:hover:not(:disabled) { border-color: var(--accent); }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn.primary { background: var(--accent); color: #1d1f24; border-color: var(--accent); }
+.lang-python { --lang: var(--py); }
+.lang-js { --lang: var(--js); }
+.lang-rust { --lang: var(--rs); }
+.muted { color: var(--muted); }
+.mono { font-family: var(--mono); }
+.table-wrap { overflow-x: auto; }

@@ -1,0 +1,120 @@
+---
+import PlayerControls from "../PlayerControls.astro";
+---
+
+<div class="card viz" data-day00>
+  <div class="canvas-wrap"><canvas></canvas></div>
+  <p class="caption mono" data-caption></p>
+  <PlayerControls />
+  <p class="muted hint">
+    Click cells to add/remove walls — the JS solution re-runs instantly. ·
+    <span class="key"><i style="background:var(--path)"></i>part 1 path</span>
+    <span class="key"><i style="background:var(--hop)"></i>part 2 path (through removed wall)</span>
+  </p>
+</div>
+
+<script>
+  import { trace, type Day00Trace } from "@aoc/js/days/day00.ts";
+  import { Player, bindControls } from "../../viz/player";
+  import { GridCanvas, cssVar } from "../../viz/grid";
+  import { currentInput, onInputChange } from "../../lib/input";
+
+  const root = document.querySelector<HTMLElement>("[data-day00]")!;
+  const canvas = root.querySelector("canvas")!;
+  const caption = root.querySelector<HTMLElement>("[data-caption]")!;
+  const dark = matchMedia("(prefers-color-scheme: dark)");
+
+  let t: Day00Trace;
+  let grid: GridCanvas;
+  let maxDist = 1;
+  let phases: [number, number, number] = [0, 0, 0]; // frame lengths: BFS, part-1 path, part-2 path
+
+  const distColor = (d: number) => {
+    const hue = 190 - 150 * (d / maxDist); // teal (near S) → amber (far)
+    return `hsl(${hue} 65% ${dark.matches ? 32 : 78}%)`;
+  };
+
+  function render(frame: number): void {
+    const [n1, n2] = phases;
+    const [wall, floor, path, hop] = ["--wall", "--floor", "--path", "--hop"].map(cssVar);
+    grid.clear(floor);
+    for (let i = 0; i < t.open.length; i++) if (!t.open[i]) grid.fill(i, wall);
+
+    const visited = Math.min(frame, n1);
+    for (let k = 0; k < visited; k++) grid.fill(t.order[k], distColor(t.dist[t.order[k]]));
+
+    let text: string;
+    if (frame <= n1) {
+      const d = visited ? t.dist[t.order[visited - 1]] : 0;
+      text = `Part 1 · BFS from S — ${visited}/${n1} cells visited, distance ${d}`;
+    } else {
+      const shown = Math.min(frame - n1, n2);
+      const inset = grid.cell > 6 ? grid.cell * 0.25 : 0;
+      t.path.slice(0, shown).forEach((c) => grid.fill(c, path, inset));
+      text = t.path.length ? `Part 1 · shortest path: ${t.path.length - 1} steps` : "Part 1 · E is unreachable";
+      if (frame > n1 + n2) {
+        const hopShown = frame - n1 - n2;
+        grid.fill(t.hopWall, hop);
+        t.hopPath.slice(0, hopShown).forEach((c) => grid.fill(c, hop, inset));
+        const x = t.hopWall % t.w;
+        const y = Math.floor(t.hopWall / t.w);
+        text = t.hopWall < 0
+          ? "Part 2 · no wall removal helps"
+          : `Part 2 · remove wall (${x},${y}) → ${t.hopPath.length - 1} steps (saves ${t.path.length - t.hopPath.length})`;
+      }
+    }
+    grid.text(t.start, "S", cssVar("--text"));
+    grid.text(t.end, "E", cssVar("--text"));
+    caption.textContent = text;
+  }
+
+  const player = new Player(0, render, () => updateControls());
+  const updateControls = bindControls(root, player);
+
+  function load(text: string, keepEnd = false): void {
+    try {
+      t = trace(text);
+    } catch {
+      caption.textContent = "Could not parse this input as a maze.";
+      return;
+    }
+    maxDist = Math.max(1, ...t.dist);
+    phases = [t.order.length, t.path.length, t.hopPath.length];
+    grid = new GridCanvas(canvas, t.w, t.h);
+    // Big inputs: speed up so the flood takes ~5 s.
+    player.speed = Math.max(player.speed, Math.round(t.order.length / 5));
+    const total = phases[0] + phases[1] + phases[2];
+    player.reset(total, keepEnd ? total : 0);
+  }
+
+  // Interactive: toggle a wall and re-solve the edited maze.
+  canvas.addEventListener("click", (ev) => {
+    const c = grid.cellAt(ev);
+    const x = c % t.w;
+    const y = Math.floor(c / t.w);
+    if (c < 0 || c === t.start || c === t.end || x === 0 || y === 0 || x === t.w - 1 || y === t.h - 1) return;
+    const chars = Array.from({ length: t.open.length }, (_, i) =>
+      i === t.start ? "S" : i === t.end ? "E" : (i === c ? !t.open[i] : t.open[i]) ? "." : "#",
+    );
+    const rows = Array.from({ length: t.h }, (_, r) => chars.slice(r * t.w, (r + 1) * t.w).join(""));
+    load(rows.join("\n"), true);
+  });
+
+  const reload = () => load(currentInput(0).text);
+  onInputChange(reload);
+  dark.addEventListener("change", () => render(player.frame));
+  window.addEventListener("resize", () => {
+    grid.resize();
+    render(player.frame);
+  });
+  reload();
+</script>
+
+<style>
+  .canvas-wrap { width: 100%; display: flex; justify-content: center; }
+  canvas { display: block; border-radius: 4px; cursor: crosshair; }
+  .caption { margin: 0.6rem 0 0; font-size: 0.88rem; min-height: 1.4em; }
+  .hint { font-size: 0.8rem; margin: 0.5rem 0 0; }
+  .key { white-space: nowrap; margin-left: 0.6rem; }
+  .key i { display: inline-block; width: 0.8em; height: 0.8em; border-radius: 2px; vertical-align: -0.05em; margin-right: 0.3em; }
+</style>

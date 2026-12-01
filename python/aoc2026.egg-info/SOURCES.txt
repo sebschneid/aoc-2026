@@ -1,0 +1,11 @@
+pyproject.toml
+aoc/__init__.py
+aoc/cli.py
+aoc/day00.py
+aoc/day01.py
+aoc2026.egg-info/PKG-INFO
+aoc2026.egg-info/SOURCES.txt
+aoc2026.egg-info/dependency_links.txt
+aoc2026.egg-info/entry_points.txt
+aoc2026.egg-info/top_level.txt
+tests/test_samples.py

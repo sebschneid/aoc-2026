@@ -1,0 +1,66 @@
+---
+/** Native timings from bench/results/dayXX.json (written by `npm run bench -- <day>`). */
+interface Props {
+  day: number;
+}
+interface Bench {
+  date: string;
+  machine: string;
+  results: Record<string, Record<string, { median_ms: number; min_ms: number; runs: number }>>;
+}
+const { day } = Astro.props;
+const pad = String(day).padStart(2, "0");
+const files = import.meta.glob("../../../bench/results/day*.json", { import: "default", eager: true });
+const bench = Object.entries(files).find(([p]) => p.endsWith(`day${pad}.json`))?.[1] as Bench | undefined;
+
+const LANGS = ["python", "js", "rust"];
+const names = bench ? [...new Set(LANGS.flatMap((l) => Object.keys(bench.results[l] ?? {})))] : [];
+const all = names.flatMap((n) => LANGS.map((l) => bench!.results[l]?.[n]?.median_ms ?? 0)).filter((v) => v > 0);
+const [lo, hi] = [Math.min(...all) / 2, Math.max(...all)];
+// Log scale: timings span several orders of magnitude.
+const width = (ms: number) => (100 * Math.log(ms / lo)) / Math.log(hi / lo);
+const fmt = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : ms >= 1 ? `${ms.toFixed(1)} ms` : `${(ms * 1000).toFixed(0)} µs`);
+---
+
+{
+  bench ? (
+    <div class="card bench">
+      {names.map((name) => (
+        <div class="group">
+          <div class="name mono">{name}</div>
+          {LANGS.map((l) => {
+            const r = bench.results[l]?.[name];
+            return (
+              r && (
+                <div class={`bar-row lang-${l}`}>
+                  <span class="lang">{l}</span>
+                  <span class="track">
+                    <span class="bar" style={`width:${Math.max(1, width(r.median_ms))}%`} />
+                  </span>
+                  <span class="val mono">{fmt(r.median_ms)}</span>
+                </div>
+              )
+            );
+          })}
+        </div>
+      ))}
+      <p class="muted note">
+        Median of up to 20 in-process runs on the author's real input (startup excluded), log scale · {bench.machine} ·{" "}
+        {bench.date}
+      </p>
+    </div>
+  ) : (
+    <p class="muted">No benchmark yet — run <code>npm run bench -- {day}</code> locally.</p>
+  )
+}
+
+<style>
+  .group { margin-bottom: 0.9rem; }
+  .name { font-weight: 600; margin-bottom: 0.2rem; }
+  .bar-row { display: grid; grid-template-columns: 4.2rem 1fr 5.5rem; gap: 0.6rem; align-items: center; font-size: 0.85rem; }
+  .lang { color: var(--muted); }
+  .track { background: var(--surface-2); border-radius: 3px; height: 0.8rem; }
+  .bar { display: block; height: 100%; background: var(--lang); border-radius: 3px; }
+  .val { text-align: right; }
+  .note { font-size: 0.78rem; margin: 0.4rem 0 0; }
+</style>

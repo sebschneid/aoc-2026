@@ -1,0 +1,33 @@
+---
+layout: ../layouts/Prose.astro
+title: Lessons learned
+---
+
+A running list of what each day taught about algorithms and the three languages. One line per insight, with a link to the day.
+
+## Algorithms
+
+- **Algorithm beats language.** Smart Python beats naive Rust by ~20×. Look for a better algorithm before switching languages. ([Day 00](../day/00/))
+- **BFS from both ends, then combine:** for "what if one thing changes" questions, precompute distance maps from start and end instead of re-running the search. ([Day 00](../day/00/))
+- **Small bounded keys → counting array** instead of a hash map; **top-k → partial selection** (heap / `select_nth`) instead of a full sort. Watch out for zero slots: an array holds keys that never occurred. ([Day 01](../day/01/))
+
+## Python
+
+- Flat lists indexed by `y * w + x` are much faster than dicts or sets of tuples for dense grids.
+- `deque`, `heapq`, `Counter`, `functools.cache` and big integers are built in, so very little needs writing from scratch.
+- Built-ins that loop in C (`Counter`, `str.split`, `sorted`) beat "better" algorithms written as Python loops. Skip work entirely when possible, e.g. count strings without parsing them to `int`. ([Day 01](../day/01/))
+- pandas is fast once loaded, but `import pandas` costs seconds: not worth it for small inputs or the browser. ([Day 01](../day/01/))
+
+## JavaScript
+
+- No tuple keys: `Set`/`Map` compare arrays by reference. Pack coordinates into one number (`y * w + x`) instead of building string keys like `` `${x},${y}` ``.
+- No built-in deque or heap. A typed array plus a head pointer is the fastest queue.
+- Typed arrays (`Uint16Array`, `Int32Array`) as counting arrays are ~7× faster than `Map` with sort. ([Day 01](../day/01/))
+- `Number` is a float64. Integers above 2^53 lose precision; `BigInt` is exact but slow.
+
+## Rust
+
+- Use indices instead of references for graphs and grids. It keeps the borrow checker happy and is cache-friendly.
+- You can't mutate a collection while iterating over a borrow of it. `collect()` first, or iterate over indices.
+- The default `HashMap` hasher (SipHash) is slow for small integer keys; prefer arrays or `FxHashMap`. `select_nth_unstable` gives top-k without a full sort. ([Day 01](../day/01/))
+- Run benchmarks with `--release`. Debug builds are often 10–50× slower.

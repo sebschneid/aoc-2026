@@ -1,0 +1,22 @@
+[project]
+name = "aoc2026"
+version = "0.1.0"
+description = "Advent of Code 2026 — Python solutions"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+aoc = "aoc.cli:main"
+
+[dependency-groups]
+dev = [
+    "pandas>=3.1.2",
+    "pytest>=8",
+]
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["aoc*"]

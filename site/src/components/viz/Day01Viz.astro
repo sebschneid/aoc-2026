@@ -1,0 +1,126 @@
+---
+import PlayerControls from "../PlayerControls.astro";
+---
+
+<div class="card viz" data-day01>
+  <canvas></canvas>
+  <p class="caption mono" data-caption></p>
+  <p class="caption mono muted" data-hover>&nbsp;</p>
+  <PlayerControls />
+  <p class="muted hint">
+    Each frame counts one ID. The bars are the counting array (one slot per distinct ID, sorted);
+    <span class="key"><i style="background:var(--accent)"></i>current top 3 (part 1)</span>
+    <span class="key"><i style="background:var(--hop)"></i>current bottom 3 (part 2)</span>
+    <span class="key"><i style="background:var(--path)"></i>ID just counted</span> · hover a bar for details.
+  </p>
+</div>
+
+<script>
+  import { trace, type Day01Trace } from "@aoc/js/days/day01.ts";
+  import { Player, bindControls } from "../../viz/player";
+  import { cssVar } from "../../viz/grid";
+  import { currentInput, onInputChange } from "../../lib/input";
+
+  const root = document.querySelector<HTMLElement>("[data-day01]")!;
+  const canvas = root.querySelector("canvas")!;
+  const ctx = canvas.getContext("2d")!;
+  const caption = root.querySelector<HTMLElement>("[data-caption]")!;
+  const hoverEl = root.querySelector<HTMLElement>("[data-hover]")!;
+  const HEIGHT = 240;
+  const PAD = 18; // room for labels above bars
+
+  let t: Day01Trace;
+  let slot = new Map<number, number>(); // ID → bar position
+  let counts = new Int32Array(0);
+
+  function size(): void {
+    const w = canvas.parentElement!.clientWidth - 2;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.style.width = `${w}px`;
+    canvas.style.height = `${HEIGHT}px`;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(HEIGHT * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  /** Top and bottom 3 slots among IDs seen so far (zero counts = not seen yet, skipped). */
+  function extremes(): [number[], number[]] {
+    const seen = [...counts.keys()].filter((i) => counts[i] > 0).sort((a, b) => counts[b] - counts[a]);
+    return [seen.slice(0, 3), seen.length >= 6 ? seen.slice(-3).reverse() : []];
+  }
+
+  function render(frame: number): void {
+    counts = new Int32Array(t.distinct.length);
+    for (let k = 0; k < frame; k++) counts[slot.get(t.ids[k])!]++;
+    const w = canvas.clientWidth;
+    const bw = w / t.distinct.length;
+    const unit = (HEIGHT - PAD) / t.maxCount;
+    const [bg, bar, accent, flash, text, low] = ["--surface", "--wall", "--accent", "--path", "--text", "--hop"].map(cssVar);
+    const [top, bottom] = extremes();
+    const current = frame > 0 && frame <= t.ids.length ? slot.get(t.ids[frame - 1]) : undefined;
+
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, HEIGHT);
+    for (let i = 0; i < counts.length; i++) {
+      if (!counts[i]) continue;
+      ctx.fillStyle = i === current ? flash : top.includes(i) ? accent : bottom.includes(i) ? low : bar;
+      const h = counts[i] * unit;
+      ctx.fillRect(i * bw + (bw > 3 ? 0.5 : 0), HEIGHT - h, Math.max(1, bw - (bw > 3 ? 1 : 0)), h);
+    }
+    ctx.fillStyle = text;
+    ctx.font = "bold 12px ui-monospace, monospace";
+    ctx.textAlign = "center";
+    top.forEach((i, rank) => {
+      const x = Math.min(Math.max(i * bw + bw / 2, 14), w - 14);
+      ctx.fillText(`#${rank + 1}`, x, HEIGHT - counts[i] * unit - 4);
+    });
+    bottom.forEach((i, rank) => {
+      const x = Math.min(Math.max(i * bw + bw / 2, 14), w - 14);
+      ctx.fillText(`↓${rank + 1}`, x, HEIGHT - counts[i] * unit - 4);
+    });
+
+    const board = (slots: number[]) => slots.map((i) => `${t.distinct[i]}×${counts[i]}`).join("  ");
+    const product = (slots: number[]) => slots.reduce((p, i) => p * t.distinct[i], 1);
+    caption.textContent =
+      frame >= t.ids.length
+        ? `Part 1: ${top.map((i) => t.distinct[i]).join(" × ")} = ${product(top)}   ·   ` +
+          `Part 2: ${bottom.map((i) => t.distinct[i]).join(" × ")} = ${product(bottom)}`
+        : `${frame}/${t.ids.length} IDs counted · most: ${board(top)} · least: ${board(bottom) || "–"}`;
+  }
+
+  const player = new Player(0, render, () => updateControls());
+  const updateControls = bindControls(root, player);
+
+  function load(text: string): void {
+    try {
+      t = trace(text);
+    } catch {
+      caption.textContent = "Could not parse this input.";
+      return;
+    }
+    slot = new Map(t.distinct.map((id, i) => [id, i]));
+    size();
+    player.speed = Math.max(player.speed, Math.round(t.ids.length / 8));
+    player.reset(t.ids.length);
+  }
+
+  canvas.addEventListener("mousemove", (ev) => {
+    const i = Math.floor((ev.offsetX / canvas.clientWidth) * t.distinct.length);
+    hoverEl.textContent = i >= 0 && i < counts.length ? `ID ${t.distinct[i]}: counted ${counts[i]}×` : " ";
+  });
+  canvas.addEventListener("mouseleave", () => (hoverEl.textContent = " "));
+  onInputChange(() => load(currentInput(1).text));
+  window.addEventListener("resize", () => {
+    size();
+    render(player.frame);
+  });
+  load(currentInput(1).text);
+</script>
+
+<style>
+  canvas { display: block; border-radius: 4px; }
+  .caption { margin: 0.5rem 0 0; font-size: 0.86rem; min-height: 1.4em; }
+  .hint { font-size: 0.8rem; margin: 0.5rem 0 0; }
+  .key { white-space: nowrap; margin-left: 0.4rem; }
+  .key i { display: inline-block; width: 0.8em; height: 0.8em; border-radius: 2px; vertical-align: -0.05em; margin-right: 0.3em; }
+</style>

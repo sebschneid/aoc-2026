@@ -1,0 +1,26 @@
+---
+import Base from "./Base.astro";
+import { DAYS, pad, url } from "../lib/days";
+
+const { frontmatter } = Astro.props;
+const { day, title, tags = [] } = frontmatter;
+const idx = DAYS.findIndex((d) => d.day === day);
+const prev = DAYS[idx - 1];
+const next = DAYS[idx + 1];
+---
+
+<Base title={`Day ${pad(day)} · ${title} — AoC 2026`}>
+  <article class="day">
+    <p class="eyebrow">
+      Day {pad(day)}
+      {day > 0 && <a href={`https://adventofcode.com/2026/day/${day}`}>puzzle ↗</a>}
+    </p>
+    <h1>{title}</h1>
+    <ul class="tags">{tags.map((t: string) => <li>{t}</li>)}</ul>
+    <slot />
+    <nav class="day-nav">
+      {prev ? <a href={url(`day/${pad(prev.day)}/`)}>← Day {pad(prev.day)}</a> : <span />}
+      {next ? <a href={url(`day/${pad(next.day)}/`)}>Day {pad(next.day)} →</a> : <span />}
+    </nav>
+  </article>
+</Base>

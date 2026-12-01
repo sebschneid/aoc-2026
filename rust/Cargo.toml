@@ -1,0 +1,16 @@
+[package]
+name = "aoc"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+# cdylib → .wasm for the browser, rlib → used by the native CLI and tests
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "aoc"
+path = "src/bin/aoc.rs"
+
+[profile.release]
+lto = true
+codegen-units = 1

@@ -1,0 +1,16 @@
+# AoC inputs and puzzle examples must not be published
+inputs/
+puzzles/
+
+node_modules/
+dist/
+.astro/
+site/src/generated/
+rust/target/
+python/.venv/
+__pycache__/
+.pytest_cache/
+.DS_Store
+
+# AoC session cookie (credential!)
+.aoc-session

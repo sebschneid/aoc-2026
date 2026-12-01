@@ -1,0 +1,53 @@
+---
+import Base from "../layouts/Base.astro";
+import { DAYS, TOTAL_DAYS, pad, url } from "../lib/days";
+
+const slots = Array.from({ length: TOTAL_DAYS + 1 }, (_, day) => ({ day, meta: DAYS.find((d) => d.day === day) }));
+---
+
+<Base title="AoC 2026 — Python · JavaScript · Rust">
+  <section class="hero">
+    <h1>Advent of Code 2026</h1>
+    <p>
+      Every puzzle solved in <span class="lang-python hl">Python</span>, <span class="lang-js hl">JavaScript</span> and
+      <span class="lang-rust hl">Rust</span>. Each day has an animated walkthrough, runs all three languages
+      in your browser, and compares them natively: what's easy or hard to express in each language, and what makes it fast.
+    </p>
+  </section>
+  <ol class="calendar">
+    {
+      slots.map(({ day, meta }) =>
+        meta ? (
+          <li class="done">
+            <a href={url(`day/${pad(day)}/`)}>
+              <span class="num mono">{pad(day)}</span>
+              <span class="title">{meta.title}</span>
+              <span class="summary muted">{meta.summary}</span>
+              <span class="tags mono">{meta.tags.join(" · ")}</span>
+            </a>
+          </li>
+        ) : (
+          <li class="todo">
+            <span class="num mono">{pad(day)}</span>
+            <span class="muted">not yet</span>
+          </li>
+        ),
+      )
+    }
+  </ol>
+</Base>
+
+<style>
+  .hero h1 { font-size: 2.4rem; margin: 0.5rem 0; }
+  .hero p { max-width: 60ch; color: var(--muted); }
+  .hl { color: var(--lang); font-weight: 600; }
+  .calendar { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.8rem; margin-top: 2rem; }
+  .calendar li { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); min-height: 8rem; }
+  .calendar a, .calendar .todo { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.9rem; height: 100%; text-decoration: none; color: inherit; }
+  .done:hover { border-color: var(--accent); }
+  .todo { opacity: 0.55; }
+  .num { font-size: 1.4rem; color: var(--accent); font-weight: 700; }
+  .title { font-weight: 600; }
+  .summary { font-size: 0.82rem; line-height: 1.4; }
+  .tags { font-size: 0.72rem; color: var(--muted); margin-top: auto; }
+</style>
