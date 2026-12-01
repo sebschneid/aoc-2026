@@ -27,7 +27,7 @@ def main() -> None:
     p = argparse.ArgumentParser(prog="aoc")
     p.add_argument("day", type=int)
     p.add_argument("--input", type=Path, help="default: inputs/dayXX.txt")
-    p.add_argument("--only", nargs="*", help="solution names, e.g. part1 part2_naive")
+    p.add_argument("--only", nargs="*", help="solution names, e.g. part1 part1_array")
     p.add_argument("--bench", type=int, default=0, metavar="N", help="timed runs; prints JSON")
     p.add_argument("--budget", type=float, default=10.0, help="seconds per solution when benchmarking")
     args = p.parse_args()

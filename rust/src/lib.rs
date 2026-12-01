@@ -1,5 +1,5 @@
 //! Advent of Code 2026 solutions. Every day registers named solutions
-//! (`part1`, `part2`, plus variants like `part2_naive`) in [`days::solutions`].
+//! (`part1`, `part2`, plus variants like `part1_array`) in [`days::solutions`].
 
 pub mod days;
 
