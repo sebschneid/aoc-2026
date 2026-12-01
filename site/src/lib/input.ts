@@ -1,8 +1,11 @@
 /**
- * Which input the page works on: the committed self-made sample, or the visitor's own
- * puzzle input. The latter lives only in this browser's localStorage — never uploaded.
+ * The input every component on a day page works on. Three slots per day:
+ * - sample: the committed, self-made sample (read-only; editing it creates a custom copy)
+ * - custom: free-form or generated input (e.g. much larger than the sample)
+ * - mine:   the visitor's own puzzle input
+ * custom and mine live only in this browser's localStorage — never uploaded.
  */
-export type Source = "sample" | "mine";
+export type Source = "sample" | "custom" | "mine";
 
 const EVENT = "aoc:input";
 const key = (day: number, what: string) => `aoc2026:day${String(day).padStart(2, "0")}:${what}`;
@@ -19,7 +22,7 @@ function save(k: string, v: string): void {
   try {
     localStorage.setItem(k, v);
   } catch {
-    /* private mode etc. — input just isn't remembered */
+    /* private mode or quota exceeded: the input just isn't remembered */
   }
 }
 
@@ -27,22 +30,24 @@ export function getSample(): string {
   return document.querySelector<HTMLElement>("[data-aoc-sample]")?.dataset.aocSample ?? "";
 }
 
-export function getSource(day: number): Source {
-  return load(key(day, "source")) === "mine" ? "mine" : "sample";
+export function getText(day: number, source: Source): string {
+  return source === "sample" ? getSample() : (load(key(day, source)) ?? "");
 }
 
-export function getMine(day: number): string {
-  return load(key(day, "input")) ?? "";
+export function getSource(day: number): Source {
+  const s = load(key(day, "source"));
+  return s === "custom" || s === "mine" ? s : "sample";
 }
 
 export function currentInput(day: number): { source: Source; text: string } {
   const source = getSource(day);
-  return { source, text: source === "mine" ? getMine(day) : getSample() };
+  return { source, text: getText(day, source) };
 }
 
-export function setInput(day: number, source: Source, mine?: string): void {
+/** Switches the active slot and optionally replaces the text of an editable slot. */
+export function setInput(day: number, source: Source, text?: string): void {
   save(key(day, "source"), source);
-  if (mine !== undefined) save(key(day, "input"), mine);
+  if (text !== undefined && source !== "sample") save(key(day, source), text);
   window.dispatchEvent(new CustomEvent(EVENT));
 }
 

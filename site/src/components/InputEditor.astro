@@ -1,0 +1,157 @@
+---
+/**
+ * Input editor shared by all components on a day page: committed sample, a custom slot
+ * (free editing + the day's random generator) and the visitor's own puzzle input.
+ */
+import { days } from "@aoc/js/registry.ts";
+
+interface Props {
+  day: number;
+}
+const { day } = Astro.props;
+const pad = String(day).padStart(2, "0");
+const samples = import.meta.glob("../../../samples/day*.txt", { query: "?raw", import: "default", eager: true });
+const sample = (Object.entries(samples).find(([p]) => p.endsWith(`day${pad}.txt`))?.[1] as string) ?? "";
+const generator = days[day]?.generator;
+const TABS = [
+  { id: "sample", label: "Sample" },
+  { id: "custom", label: "Custom" },
+  { id: "mine", label: "My puzzle input" },
+];
+---
+
+<div class="card editor" data-aoc-sample={sample} data-day={day}>
+  <div class="bar">
+    <div class="tabs" role="tablist">
+      {TABS.map((t) => <button role="tab" class="tab" data-src={t.id}>{t.label}</button>)}
+    </div>
+    <span class="muted info mono" data-info></span>
+  </div>
+  <p class="muted help" data-help></p>
+  <textarea data-text rows="8" spellcheck="false"></textarea>
+  <div class="actions">
+    <button class="btn" data-copy>Copy</button>
+    <button class="btn" data-clear>Clear</button>
+  </div>
+  {
+    generator && (
+      <details class="gen" data-gen>
+        <summary>Generate a random input →</summary>
+        <div class="params">
+          {generator.params.map((p) => (
+            <label class="param">
+              <span>{p.label}</span>
+              <input type="range" data-param={p.name} min={p.min} max={p.max} step={p.step ?? 1} value={p.value} />
+              <input type="number" data-param-num={p.name} min={p.min} max={p.max} step={p.step ?? 1} value={p.value} />
+            </label>
+          ))}
+          <label class="param">
+            <span>seed</span>
+            <input type="number" data-seed value="2026" />
+            <button class="btn" data-reseed title="Random seed">🎲</button>
+          </label>
+        </div>
+        {generator.note && <p class="muted help">{generator.note}</p>}
+        <button class="btn primary" data-generate>Generate into “Custom”</button>
+      </details>
+    )
+  }
+</div>
+
+<script>
+  import { days } from "@aoc/js/registry.ts";
+  import { mulberry32 } from "@aoc/js/rng.ts";
+  import { currentInput, getText, onInputChange, setInput, type Source } from "../lib/input";
+
+  const HELP: Record<Source, string> = {
+    sample: "Self-made sample (read-only). Typing here creates an editable copy in “Custom”.",
+    custom: "Edit freely, or generate a larger input below. Stored only in this browser.",
+    mine: "Paste your puzzle input. Stored only in this browser (localStorage), never uploaded.",
+  };
+
+  const root = document.querySelector<HTMLElement>(".editor")!;
+  const day = Number(root.dataset.day);
+  const q = <T extends HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
+  const textarea = q<HTMLTextAreaElement>("[data-text]");
+  const tabs = root.querySelectorAll<HTMLButtonElement>("[data-src]");
+
+  function sync(): void {
+    const { source, text } = currentInput(day);
+    tabs.forEach((t) => t.setAttribute("aria-selected", String(t.dataset.src === source)));
+    if (document.activeElement !== textarea) textarea.value = text;
+    textarea.placeholder = source === "mine" ? "Paste your puzzle input here…" : "";
+    q("[data-help]").textContent = HELP[source];
+    const lines = text.trim() ? text.trim().split("\n").length : 0;
+    q("[data-info]").textContent = `${lines.toLocaleString()} lines · ${(text.length / 1024).toFixed(1)} KB`;
+  }
+
+  tabs.forEach((t) => (t.onclick = () => setInput(day, t.dataset.src as Source)));
+
+  // Debounced save: every component on the page re-runs on change.
+  let timer: number | undefined;
+  textarea.oninput = () => {
+    clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      const source = currentInput(day).source;
+      setInput(day, source === "sample" ? "custom" : source, textarea.value);
+    }, 400);
+  };
+  q<HTMLButtonElement>("[data-copy]").onclick = () => navigator.clipboard?.writeText(textarea.value);
+  q<HTMLButtonElement>("[data-clear]").onclick = () => {
+    const source = currentInput(day).source;
+    setInput(day, source === "sample" ? "custom" : source, "");
+    textarea.value = "";
+  };
+
+  const generator = days[day]?.generator;
+  if (generator) {
+    const gen = q<HTMLDetailsElement>("[data-gen]");
+    gen.querySelectorAll<HTMLInputElement>("[data-param]").forEach((slider) => {
+      const num = gen.querySelector<HTMLInputElement>(`[data-param-num="${slider.dataset.param}"]`)!;
+      slider.oninput = () => (num.value = slider.value);
+      num.oninput = () => (slider.value = num.value);
+    });
+    const seed = q<HTMLInputElement>("[data-seed]");
+    q<HTMLButtonElement>("[data-reseed]").onclick = () => (seed.value = String(Math.floor(Math.random() * 1e6)));
+    q<HTMLButtonElement>("[data-generate]").onclick = () => {
+      const params = Object.fromEntries(
+        [...gen.querySelectorAll<HTMLInputElement>("[data-param]")].map((s) => [s.dataset.param!, Number(s.value)]),
+      );
+      const text = generator.generate(params, mulberry32(Number(seed.value)));
+      textarea.value = text;
+      setInput(day, "custom", text);
+    };
+  }
+
+  onInputChange(sync);
+  // First visit: an empty custom slot starts as a copy of the sample.
+  if (!getText(day, "custom")) {
+    const active = currentInput(day).source;
+    setInput(day, "custom", getText(day, "sample"));
+    setInput(day, active);
+  }
+  sync();
+</script>
+
+<style>
+  .bar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: space-between; }
+  .tabs { display: flex; gap: 0.25rem; background: var(--surface-2); padding: 0.2rem; border-radius: 8px; }
+  .tab { font: inherit; font-size: 0.86rem; cursor: pointer; padding: 0.3rem 0.8rem; border: 0; border-radius: 6px; background: none; color: var(--muted); }
+  .tab[aria-selected="true"] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / 0.15); }
+  .info { font-size: 0.8rem; }
+  .help { font-size: 0.8rem; margin: 0.5rem 0; }
+  textarea {
+    width: 100%; font: 0.8rem/1.35 var(--mono); padding: 0.5rem; resize: vertical;
+    background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px;
+  }
+  .actions { display: flex; gap: 0.4rem; margin-top: 0.4rem; }
+  .gen { margin-top: 0.8rem; border-top: 1px solid var(--border); padding-top: 0.6rem; }
+  .gen summary { cursor: pointer; font-weight: 600; font-size: 0.9rem; }
+  .params { display: grid; gap: 0.4rem; margin: 0.7rem 0; }
+  .param { display: grid; grid-template-columns: minmax(7rem, 11rem) 1fr 5.5rem; gap: 0.6rem; align-items: center; font-size: 0.85rem; }
+  .param input[type="range"] { accent-color: var(--accent); }
+  .param input[type="number"] {
+    font: 0.85rem var(--mono); padding: 0.2rem 0.3rem; width: 100%;
+    background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 4px;
+  }
+</style>

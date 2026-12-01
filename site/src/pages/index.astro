@@ -2,7 +2,7 @@
 import Base from "../layouts/Base.astro";
 import { DAYS, TOTAL_DAYS, pad, url } from "../lib/days";
 
-const slots = Array.from({ length: TOTAL_DAYS + 1 }, (_, day) => ({ day, meta: DAYS.find((d) => d.day === day) }));
+const slots = Array.from({ length: TOTAL_DAYS }, (_, i) => i + 1).map((day) => ({ day, meta: DAYS.find((d) => d.day === day) }));
 ---
 
 <Base title="AoC 2026 — Python · JavaScript · Rust">

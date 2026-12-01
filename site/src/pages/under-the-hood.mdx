@@ -10,15 +10,16 @@ How one static page runs the same solution in three languages, with no server.
 ```
 inputs/        your puzzle inputs (gitignored, never published)
 samples/       self-made sample inputs + expected answers (tests in all languages)
-python/aoc/    dayXX.py    → SOLUTIONS = {"part1": …, "part2": …, "part2_naive": …}
-js/src/days/   dayXX.ts    → export const solutions = {…}; export function trace(…)
+python/aoc/    dayXX.py    → SOLUTIONS = {"part1": …, "part1_array": …, "part2": …}
+js/src/days/   dayXX.ts    → solutions, trace(…) for the animation, generator for the input editor
 rust/src/days/ dayXX.rs    → pub const SOLUTIONS: &[(&str, Solution)]
 bench/         run.py (native benchmarks) + results/dayXX.json (timings only)
 site/          this Astro site
 ```
 
 Every language uses the same contract: **named solutions** that take the raw input text and return the answer.
-Variants like `part2_naive` sit next to the optimized version, so they can be compared.
+`partN` is the baseline, and variants are called `partN_<approach>`. **The same name means the same algorithm in every
+language**, so a row in the run table or benchmark compares languages; idioms that exist in only one language get their own name.
 
 ## In the browser: one Web Worker, three runtimes
 
@@ -33,14 +34,15 @@ with Emscripten. On the first run, the worker downloads it (~10 MB, then cached 
 
 ```js
 const py = await loadPyodide({ indexURL: CDN });
-py.FS.writeFile("/home/pyodide/aoc/day00.py", source);   // in-memory filesystem
+py.FS.writeFile("/home/pyodide/aoc/day01.py", source);   // in-memory filesystem
 const run = py.globals.get("_aoc_run");                  // Python function as a JS proxy
 const result = run(0, "part1", input);                   // returns a PyProxy
 const [answer, ms] = result.toJs(); result.destroy();    // convert, then free it
 ```
 
-Expect CPython-in-WASM to run about 1.5–3× slower than native CPython. Packages like numpy or pandas can be loaded with `pyodide.loadPackage`
-(several MB each).
+Expect CPython-in-WASM to run about 1.5–3× slower than native CPython. Third-party packages like pandas are
+fetched on demand: before a day's first run, `loadPackagesFromImports` scans its source for imports and downloads
+the matching wheels (several MB each).
 
 **Rust via WebAssembly, written by hand.** `cargo build --target wasm32-unknown-unknown` produces a ~40 KB `.wasm`
 file. Most projects use `wasm-bindgen` to generate the JS glue, but here it's written by hand to show what that glue does.
@@ -59,10 +61,16 @@ Browser timings are only illustrative. The real comparison runs locally with `np
 language's CLI times its solutions **in-process** (excluding interpreter startup and compile time), all languages
 must agree on the answers, and only timings are written to `bench/results/`.
 
+## Input editor
+
+Each day page has three input slots: the committed **sample**, a **custom** slot you can edit freely, and **my puzzle
+input**. The JS module of each day also exports a `generator`, a function with a few numeric parameters that produces random
+inputs in the puzzle's format (seeded, so reproducible). It's useful for stress-testing variants on inputs 100× larger than the real one.
+On inputs without known answers, the run table checks that all variants in all languages agree.
+
 ## Visualizations
 
-The JS solution exposes a `trace(input)` function that records what the algorithm does, for example BFS visit order and
-distances. A small `Player` replays these frames on a canvas, with play/pause, stepping, scrubbing and speed control.
+The JS solution exposes a `trace(input)` function that records what the algorithm does, for example the order in which IDs are counted. A small `Player` replays these frames on a canvas, with play/pause, stepping, scrubbing and speed control.
 Grid, graph and interval puzzles share the same building blocks.
 
 ## Puzzle inputs stay private

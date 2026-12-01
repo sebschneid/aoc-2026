@@ -10,15 +10,22 @@ and lessons are a first-class deliverable, not an afterthought.
 - Never print or read `.aoc-session` (credential). Don't submit answers; the user submits manually.
 - Python solutions: stdlib only by default (they run in Pyodide). Third-party variants (e.g. pandas) are allowed
   as extra named variants and need `pyodide.loadPackage` in the worker.
-- All three languages expose the same solution names; variants are `<part>_<label>` (e.g. `part2_naive`).
+- Solution names: `partN` = straightforward baseline, variants `partN_<approach>`. **Same name = same algorithm in
+  every language** (that's what makes the comparison meaningful); language-specific idioms get their own name
+  (e.g. `part1_counter` only in Python). Structure: shared helpers (parse/count/select), thin `partN` wrappers.
 
 ## Adding day N (pad = 0N)
 
-1. `scripts/fetch.py N` → `inputs/dayNN.txt`, `puzzles/dayNN.md`.
+1. `scripts/fetch.py N` → `inputs/dayNN.txt`, `puzzles/dayNN.md`. Check the input's shape (ranges, ties, edge cases).
 2. Write `samples/dayNN.txt` (self-made) + `samples/dayNN.json` (`{"part1": "...", "part2": "..."}`).
-3. Solutions: `python/aoc/dayNN.py` (`SOLUTIONS`), `js/src/days/dayNN.ts` (`solutions`, `trace`) + register
-   in `js/src/registry.ts`, `rust/src/days/dayNN.rs` (`SOLUTIONS`) + register in `rust/src/days/mod.rs`.
-4. Tests in all three languages pass; `npm run bench -- N` (all languages must agree).
-5. Viz: `site/src/components/viz/DayNNViz.astro`, reusing `viz/player.ts`, `viz/grid.ts`, `PlayerControls`.
-6. Page `site/src/pages/day/NN.mdx` (copy day 00's structure), entry in `site/src/lib/days.ts`,
-   new insights in `site/src/pages/lessons.mdx`.
+3. Solutions: `python/aoc/dayNN.py` (`SOLUTIONS`), `js/src/days/dayNN.ts`, `rust/src/days/dayNN.rs` (`SOLUTIONS`);
+   register in `js/src/registry.ts` and `rust/src/days/mod.rs`. The JS module also exports:
+   - `trace(input)`: data for the visualization
+   - `generator`: params + `generate(params, rng)` producing random inputs in the puzzle format, with
+     well-defined answers (avoid ties etc.); scalable well beyond the real input size
+4. Tests in all three languages pass; cross-check on generated inputs; `npm run bench -- N` (all must agree).
+5. Viz: `site/src/components/viz/DayNNViz.astro`, reusing `viz/player.ts`, `viz/grid.ts`, `PlayerControls`;
+   must read `currentInput(N)` and stay usable on large generated inputs.
+6. Page: copy `site/src/pages/day/_template.mdx` → `NN.mdx` (fixed section order: problem, input editor, viz,
+   algorithm, run panel, code, language notes, benchmarks); entry in `site/src/lib/days.ts`; new insights in
+   `site/src/pages/lessons.mdx`. The run table lists variants automatically.

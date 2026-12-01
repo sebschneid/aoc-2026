@@ -1,0 +1,46 @@
+---
+# Template for a new day: copy to NN.mdx (files starting with "_" are not published).
+layout: ../../layouts/Day.astro
+day: 99
+title: Puzzle Title
+tags: [topic, technique]
+---
+import InputEditor from "../../components/InputEditor.astro";
+import DayNNViz from "../../components/viz/DayNNViz.astro";
+import RunPanel from "../../components/RunPanel.astro";
+import CodeTabs from "../../components/CodeTabs.astro";
+import BenchTable from "../../components/BenchTable.astro";
+
+## The problem (in short)
+
+Own words, never the puzzle text. Part 1 / Part 2 as two bullets.
+
+## Input
+
+<InputEditor day={99} />
+
+## Watch it
+
+<DayNNViz />
+
+## Algorithm
+
+Variant table (same name = same algorithm in every language), complexity, pitfalls, ties/edge cases.
+
+## Run it: three languages in your browser
+
+<RunPanel day={99} />
+
+## Code
+
+<CodeTabs day={99} />
+
+## Language notes
+
+Table: rows = variants/idioms/pain points, columns = Python | JavaScript | Rust.
+
+## Native benchmarks
+
+<BenchTable day={99} />
+
+Two or three sentences: what the numbers show (same algorithm across languages vs. better algorithm).
