@@ -6,6 +6,11 @@
  * - `part1`       lookup table of all 36 (current, destination) distances
  * - `part1_mod`   distance = (dest - cur - 1) mod 6 + 1 on color indices
  * - `part1_laps`  telescoping sum: index(last) + 6 * (#steps where dest index <= current index)
+ *
+ * Part 2 rearranges the program greedily (always the instruction that moves furthest):
+ * - `part2`         literal greedy simulation with part 1's distance table
+ * - `part2_groups`  color groups in backward cycle order (r, v, b, g, y, o): transition + 6 per extra
+ * - `part2_laps`    telescoped: 6 * n - backward offset of the last group
  */
 import type { Generator } from "../types.ts";
 
@@ -64,7 +69,64 @@ export function part1_laps(input: string): number {
   return prev + 6 * wraps;
 }
 
-export const solutions = { part1, part1_mod, part1_laps };
+// ---------------------------------------------------------------- part 2
+
+/** Backward cycle order from red: same color (6) > previous (5) > ... > next (1). */
+const BACKWARD = [0, 5, 4, 3, 2, 1]; // r v b g y o as color indices
+/** Backward offset per color index: r=0, o=5, y=4, g=3, b=2, v=1. */
+const offset = (c: number) => (6 - c) % 6;
+const dist = (cur: number, dest: number) => mod(dest - cur - 1, 6) + 1;
+
+function colorCounts(input: string): number[] {
+  const counts = [0, 0, 0, 0, 0, 0];
+  for (const c of program(input)) counts[c]++;
+  return counts;
+}
+
+export function part2(input: string): number {
+  const left = colorCounts(input);
+  let n = left.reduce((a, b) => a + b, 0);
+  let pos = 0;
+  let total = 0;
+  for (; n > 0; n--) {
+    let best = -1;
+    for (let c = 0; c < 6; c++) if (left[c] && (best < 0 || dist(pos, c) > dist(pos, best))) best = c;
+    total += dist(pos, best);
+    left[best]--;
+    pos = best;
+  }
+  return total;
+}
+
+export function part2_groups(input: string): number {
+  const counts = colorCounts(input);
+  let pos = 0;
+  let total = 0;
+  for (const c of BACKWARD) {
+    if (!counts[c]) continue;
+    total += dist(pos, c) + 6 * (counts[c] - 1);
+    pos = c;
+  }
+  return total;
+}
+
+export function part2_laps(input: string): number {
+  let n = 0;
+  let last = 0;
+  for (const c of program(input)) {
+    n++;
+    last = Math.max(last, offset(c));
+  }
+  return 6 * n - last;
+}
+
+/** The greedy rearrangement itself (for the visualization): groups in backward order. */
+export function rearrange(input: string): string {
+  const counts = colorCounts(input);
+  return BACKWARD.map((c) => COLORS[c].repeat(counts[c])).join("");
+}
+
+export const solutions = { part1, part1_mod, part1_laps, part2, part2_groups, part2_laps };
 
 // ---------------------------------------------------------------- input generator
 

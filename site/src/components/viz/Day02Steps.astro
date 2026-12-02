@@ -1,13 +1,16 @@
 ---
 /** The first steps of the current input, computed the way one variant does it. */
 interface Props {
-  variant: "part1" | "part1_mod" | "part1_laps";
+  variant: "part1" | "part1_mod" | "part1_laps" | "part2" | "part2_groups" | "part2_laps";
 }
 const { variant } = Astro.props;
 const HEAD: Record<Props["variant"], string[]> = {
   part1: ["#", "pair", "DIST[pair]", "total"],
   part1_mod: ["#", "cur → dest", "(dest − cur − 1) mod 6 + 1", "total"],
   part1_laps: ["#", "cur → dest", "dest ≤ cur ?", "wraps"],
+  part2: ["#", "at", "options (distance)", "pick", "total"],
+  part2_groups: ["group", "count", "DIST[prev, group]", "+ 6 · (count − 1)", "total"],
+  part2_laps: ["color", "count", "backward offset", ""],
 };
 ---
 
@@ -21,6 +24,7 @@ const HEAD: Record<Props["variant"], string[]> = {
 
 <script>
   import { COLORS, trace } from "@aoc/js/days/day02.ts";
+  import { renderPart2 } from "./day02steps2";
   import { currentInput, onInputChange } from "../../lib/input";
 
   const ROWS = 6;
@@ -30,6 +34,7 @@ const HEAD: Record<Props["variant"], string[]> = {
 
   function render(root: HTMLElement): void {
     const variant = root.dataset.steps!;
+    if (variant.startsWith("part2")) return renderPart2(root, variant, currentInput(2).text);
     const t = trace(currentInput(2).text);
     const rows: string[] = [];
     let cur = 0;
@@ -76,6 +81,10 @@ const HEAD: Record<Props["variant"], string[]> = {
   .steps :global(td) { padding: 0.3rem 0.5rem; white-space: nowrap; font-family: var(--mono); }
   .steps :global(td .digits) { color: var(--accent); }
   .steps :global(.yes) { color: var(--hop); }
+  .steps :global(.pick) { font-weight: 700; color: var(--accent); }
+  .steps :global(.opt) { margin-right: 0.6em; opacity: 0.55; }
+  .steps :global(.opt.best) { opacity: 1; }
+  .steps :global(.absent) { opacity: 0.35; }
   .steps :global(.chip) {
     display: inline-block; width: 1.25em; height: 1.25em; line-height: 1.25em; border-radius: 50%;
     text-align: center; color: #fff; font-weight: 600; font-size: 0.85em; margin-right: 0.25em;

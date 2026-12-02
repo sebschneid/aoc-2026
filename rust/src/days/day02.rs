@@ -5,6 +5,11 @@
 //! - `part1`       lookup table of all 36 (current, destination) distances
 //! - `part1_mod`   distance = (dest - cur - 1) mod 6 + 1 on color indices
 //! - `part1_laps`  telescoping sum: index(last) + 6 * (#steps where dest index <= current index)
+//!
+//! Part 2 rearranges the program greedily (always the instruction that moves furthest):
+//! - `part2`         literal greedy simulation with part 1's distance table
+//! - `part2_groups`  color groups in backward cycle order (r, v, b, g, y, o): transition + 6 per extra
+//! - `part2_laps`    telescoped: 6 * n - backward offset of the last group
 
 use std::collections::HashMap;
 
@@ -65,5 +70,57 @@ pub fn part1_laps(input: &str) -> String {
     (prev + 6 * wraps).to_string()
 }
 
-pub const SOLUTIONS: &[(&str, crate::Solution)] =
-    &[("part1", part1), ("part1_mod", part1_mod), ("part1_laps", part1_laps)];
+// ---------------------------------------------------------------- part 2
+
+/// Backward cycle order from red as color indices: r v b g y o.
+const BACKWARD: [i64; 6] = [0, 5, 4, 3, 2, 1];
+
+fn color_counts(input: &str) -> [i64; 6] {
+    let mut counts = [0; 6];
+    for c in program(input) {
+        counts[c as usize] += 1;
+    }
+    counts
+}
+
+pub fn part2(input: &str) -> String {
+    let mut left = color_counts(input);
+    let (mut pos, mut total) = (0, 0);
+    for _ in 0..left.iter().sum::<i64>() {
+        let best = (0..6).filter(|&c| left[c as usize] > 0).max_by_key(|&c| dist(pos, c)).unwrap();
+        total += dist(pos, best);
+        left[best as usize] -= 1;
+        pos = best;
+    }
+    total.to_string()
+}
+
+pub fn part2_groups(input: &str) -> String {
+    let counts = color_counts(input);
+    let (mut pos, mut total) = (0, 0);
+    for c in BACKWARD {
+        if counts[c as usize] > 0 {
+            total += dist(pos, c) + 6 * (counts[c as usize] - 1);
+            pos = c;
+        }
+    }
+    total.to_string()
+}
+
+pub fn part2_laps(input: &str) -> String {
+    let (mut n, mut last) = (0, 0);
+    for c in program(input) {
+        n += 1;
+        last = last.max((6 - c) % 6); // backward offset: r=0, v=1, … o=5
+    }
+    (6 * n - last).to_string()
+}
+
+pub const SOLUTIONS: &[(&str, crate::Solution)] = &[
+    ("part1", part1),
+    ("part1_mod", part1_mod),
+    ("part1_laps", part1_laps),
+    ("part2", part2),
+    ("part2_groups", part2_groups),
+    ("part2_laps", part2_laps),
+];

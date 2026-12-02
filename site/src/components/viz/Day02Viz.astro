@@ -4,6 +4,11 @@ const COLORS = "roygbv";
 ---
 
 <div class="card viz" data-day02>
+  <div class="parts" role="tablist">
+    <button class="part" data-part="1" aria-selected="true">Part 1 · program as given</button>
+    <button class="part" data-part="2" aria-selected="false">Part 2 · greedy rearrangement</button>
+  </div>
+  <p class="muted program mono" data-program></p>
   <div class="stats">
     <div><span class="label">step</span><span class="digits" data-step>0</span></div>
     <div><span class="label">distance</span><span class="digits big" data-total>0</span></div>
@@ -49,7 +54,7 @@ const COLORS = "roygbv";
 </div>
 
 <script>
-  import { trace, COLORS, type Day02Trace } from "@aoc/js/days/day02.ts";
+  import { trace, rearrange, COLORS, type Day02Trace } from "@aoc/js/days/day02.ts";
   import { Player, bindControls } from "../../viz/player";
   import { cssVar } from "../../viz/grid";
   import { currentInput, onInputChange } from "../../lib/input";
@@ -175,7 +180,12 @@ const COLORS = "roygbv";
   const player = new Player(0, render, () => updateControls());
   const updateControls = bindControls(root, player);
 
-  function load(text: string): void {
+  let part = 1;
+
+  function load(input: string): void {
+    const text = part === 2 ? rearrange(input) : input.trim();
+    const shown = text.length > 90 ? `${text.slice(0, 90)}…` : text;
+    q("[data-program]").textContent = `${part === 2 ? "rearranged" : "program"}: ${shown}`;
     t = trace(text);
     counts = new Int32Array(36);
     counted = 0;
@@ -185,6 +195,13 @@ const COLORS = "roygbv";
     player.reset(t.dest.length, t.dest.length); // show the result; ▶ replays
   }
 
+  root.querySelectorAll<HTMLButtonElement>("[data-part]").forEach((b) => {
+    b.onclick = () => {
+      part = Number(b.dataset.part);
+      root.querySelectorAll("[data-part]").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
+      load(currentInput(2).text);
+    };
+  });
   onInputChange(() => load(currentInput(2).text));
   window.addEventListener("resize", () => {
     size();
@@ -194,6 +211,10 @@ const COLORS = "roygbv";
 </script>
 
 <style>
+  .parts { display: inline-flex; gap: 0.25rem; background: var(--surface-2); padding: 0.2rem; border-radius: 8px; margin-bottom: 0.4rem; }
+  .part { font: 600 0.82rem var(--sans); cursor: pointer; padding: 0.3rem 0.8rem; border: 0; border-radius: 6px; background: none; color: var(--muted); }
+  .part[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / 0.2); }
+  .program { font-size: 0.75rem; margin: 0 0 0.6rem; overflow-wrap: anywhere; }
   .stats { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; align-items: baseline; margin-bottom: 0.4rem; }
   .stats > div { display: flex; flex-direction: column; }
   .label { font: 500 0.7rem var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }

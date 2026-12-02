@@ -18,8 +18,8 @@ export const DAYS: DayMeta[] = [
   {
     day: 2,
     title: "Fulminating Farmland",
-    tags: ["modular arithmetic", "lookup table", "telescoping sum"],
-    summary: "A robot hopping along a colour cycle: lookup table, modulo, or just count the laps?",
+    tags: ["modular arithmetic", "telescoping sum", "greedy"],
+    summary: "A robot hopping along a colour cycle, then a greedy rearrangement that collapses to a one-line formula.",
   },
 ];
 

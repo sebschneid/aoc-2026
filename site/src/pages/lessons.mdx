@@ -9,6 +9,7 @@ A running list of what each day taught about algorithms and the three languages.
 
 - **Data structure beats language:** with the same hash-map algorithm, JS is no faster than Python; a counting array makes it 10× faster. ([Day 01](../day/01/))
 - **Look for telescoping sums:** if each step adds `next − current` (+ a constant on wrap-around), the total depends only on the end state and the number of wraps. ([Day 02](../day/02/))
+- **Before simulating a greedy rule, ask what order it produces.** On Day 2 it consumes colors in fixed groups, so only the counts matter, and the simulation collapses to `6·n − offset`. ([Day 02](../day/02/))
 - **Small bounded keys → counting array** instead of a hash map; **top-k → partial selection** (heap / `select_nth`) instead of a full sort. Watch out for zero slots: an array holds keys that never occurred. ([Day 01](../day/01/))
 
 ## Python

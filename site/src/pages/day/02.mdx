@@ -2,7 +2,7 @@
 layout: ../../layouts/Day.astro
 day: 2
 title: Fulminating Farmland
-tags: [modular arithmetic, lookup table, telescoping sum]
+tags: [modular arithmetic, lookup table, telescoping sum, greedy]
 ---
 import InputEditor from "../../components/InputEditor.astro";
 import Day02Viz from "../../components/viz/Day02Viz.astro";
@@ -19,7 +19,8 @@ Waypoints repeat in six colors, `r o y g b v r o y …`. A robot starts on the f
 of colors, always hopping to the **next** waypoint of that color (same color = a full lap of 6).
 
 - **Part 1:** total distance travelled.
-- **Part 2:** *coming soon.*
+- **Part 2:** rearrange the program greedily (before each move, pick the remaining instruction that moves
+  the robot furthest) and report the total distance of the rearranged program.
 
 ## Input
 
@@ -29,7 +30,7 @@ of colors, always hopping to the **next** waypoint of that color (same color = a
 
 <Day02Viz />
 
-## Algorithm
+## Algorithm: part 1
 
 Only the color index (0–5) of the current position matters, so every step costs O(1) and the whole program O(n).
 The three variants differ in **how a single step's distance is found**. The tables at the bottom of each card show the
@@ -99,6 +100,88 @@ the wraps are the dashed cells on or below the diagonal.
 </AlgoCard>
 </AlgoCards>
 
+## Algorithm: part 2, and how it shifts the problem
+
+Part 1 *simulates a given order*. Part 2 asks us to *choose* the order, which turns it into an optimization problem.
+The literal approach picks the best of up to 6 options per step. Thinking about which order the greedy rule
+actually produces makes the problem collapse:
+
+- From any color, the farthest move is **the same color** (6), then the color **just behind it** in the cycle (5), and so on.
+- So the robot uses up **all** instructions of its current color first, then moves back to the nearest remaining color.
+  Colors are consumed as whole **groups in backward order**: `r → v → b → g → y → o`.
+- So the order of the input doesn't matter at all, only **how many of each color** there are (and which colors exist).
+
+Switch the animation above to *Part 2* to see it: the rearranged program is just the groups one after another, and the matrix lights up
+almost only on its diagonal.
+
+<AlgoCards>
+<AlgoCard name="part2" title="Greedy simulation" cost="O(6 n)">
+
+**Idea:** follow the rule literally, reusing part 1's distance table. Keep a count of the remaining instructions per color;
+at each step, try every color that still has instructions and take the one with the largest `DIST[(cur, color)]`.
+
+```python
+left = Counter(program)
+cur, total = "r", 0
+for _ in range(len(program)):
+    nxt = max((c for c in left if left[c]), key=lambda c: DIST[cur, c])
+    total += DIST[cur, nxt]
+    left[nxt] -= 1
+    cur = nxt
+```
+
+**Trade-off:** obviously correct (it *is* the puzzle's rule), but it does 6 comparisons per step without exploiting
+any structure. In Python it's the slowest variant by far.
+
+<Day02Steps variant="part2" />
+
+</AlgoCard>
+<AlgoCard name="part2_groups" title="Color groups (your idea)" cost="O(n) + 6 groups">
+
+**Idea:** since colors are used up group by group in backward order, only the counts matter:
+
+1. Count each color.
+2. Walk the groups `r, v, b, g, y, o`, skipping absent colors.
+3. The first instruction of a group is the **transition** from the previous group, `DIST[(prev, group)]`;
+   every further instruction of the same color costs **6**.
+
+```python
+counts = Counter(program)
+cur, total = "r", 0
+for c in "rvbgyo":
+    if counts[c]:
+        total += DIST[cur, c] + 6 * (counts[c] - 1)
+        cur = c
+```
+
+Red is special only because the robot already stands on red: its "transition" `DIST[r, r]` is 6 as well.
+
+<Day02Steps variant="part2_groups" />
+
+</AlgoCard>
+<AlgoCard name="part2_laps" title="Telescoped formula" cost="O(n), no counts">
+
+**Idea:** in backward order, each group's transition is `6 − gap`, where `gap` is how many colors back it lies from
+the previous group. So every instruction contributes 6, minus the gaps, and **the gaps add up** to the backward
+offset of the last group visited:
+
+```
+total = 6 · n − offset(last group)      offsets: r=0  v=1  b=2  g=3  y=4  o=5
+```
+
+The last group is the present color that lies furthest back, the one with the largest offset.
+
+```python
+total = 6 * len(program) - max(BACKWARD.index(c) for c in set(program))
+```
+
+**Trade-off:** no counting per color, no table: length + set of colors. Same trick as `part1_laps`, telescoping again.
+
+<Day02Steps variant="part2_laps" />
+
+</AlgoCard>
+</AlgoCards>
+
 ## Run it: three languages in your browser
 
 <RunPanel day={2} />
@@ -114,6 +197,8 @@ the wraps are the dashed cells on or below the diagonal.
 | **Table keys** | tuples are hashable: `DIST[(cur, dest)]` | no tuple keys (`Map` compares arrays by reference) → 2-char string `cur + dest`, built anew every step | tuples are hashable: `HashMap<(u8, u8), i64>`; a `[[i64; 6]; 6]` array would be even faster |
 | **Negative modulo** | `-1 % 6 == 5`: `%` follows the divisor's sign | `-1 % 6 === -1`: needs `((a % n) + n) % n` | `-1 % 6 == -1`: use `.rem_euclid(6)` |
 | **Fastest variant** | `part1` (your table!): `sum(map(DIST.__getitem__, zip(…)))` runs the loop in C, while the arithmetic variants are Python-level loops | `part1_laps`: char codes → `Int8Array` lookup, one comparison per step | `part1_laps`: compile-time `const` lookup array, branch-free counting; ~20× faster than the `HashMap` table |
+| **Part 2 greedy** | `max(…, key=lambda …)` per step: a lambda call per option makes it ~190× slower than the formula | plain 6-iteration loop over a counts array: cheap | `filter(…).max_by_key(…)` iterator chain, compiles to the same tight loop |
+| **Part 2 formula** | `6 * len(p) - max(… for c in set(p))`: `set()` runs in C, ~4 µs | one pass, `Math.max` per step | one pass, `max` per step: ~1 µs |
 | **Lesson** | pick the formulation that lets built-ins do the looping | strings as keys are expensive in hot loops | hashing costs more than the arithmetic it replaces |
 
 ## Native benchmarks
@@ -123,3 +208,6 @@ the wraps are the dashed cells on or below the diagonal.
 The real program has only ~1000 steps, so everything takes microseconds. On a generated 1M-step program
 (use the input editor's generator), the gaps open up: Python ~33–48 ms, JS 20–40 ms, Rust 0.45 ms (`part1_laps`)
 to 9.7 ms (`part1` with a `HashMap`).
+
+**Part 2** shows the biggest algorithmic gap so far: in Python, the literal greedy simulation (0.76 ms) is ~190× slower than
+the telescoped formula (4 µs). Insight beats language again: Python's formula is faster than JS's or Rust's greedy simulation.
