@@ -10,6 +10,8 @@ import DayNNViz from "../../components/viz/DayNNViz.astro";
 import RunPanel from "../../components/RunPanel.astro";
 import CodeTabs from "../../components/CodeTabs.astro";
 import BenchTable from "../../components/BenchTable.astro";
+import AlgoCards from "../../components/AlgoCards.astro";
+import AlgoCard from "../../components/AlgoCard.astro";
 
 ## The problem (in short)
 
@@ -25,7 +27,18 @@ Own words, never the puzzle text. Part 1 / Part 2 as two bullets.
 
 ## Algorithm
 
-Variant table (same name = same algorithm in every language), complexity, pitfalls, ties/edge cases.
+One intro paragraph, then one card per variant (same name = same algorithm in every language):
+
+<AlgoCards>
+<AlgoCard name="part1" title="Short title" cost="O(n)">
+
+**Idea:** one or two sentences. Numbered steps, pseudo-code block, **Trade-off/Pitfall** line.
+Optionally a live step table (`DayNNSteps`) showing the first steps on the selected input.
+
+</AlgoCard>
+</AlgoCards>
+
+Edge cases / ties below the cards.
 
 ## Run it: three languages in your browser
 

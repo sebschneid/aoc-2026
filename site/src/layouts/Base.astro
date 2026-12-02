@@ -23,6 +23,17 @@ const { title, description = "Advent of Code 2026 — solved in Python, JavaScri
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&family=IBM+Plex+Sans:wght@400;600&display=swap"
     />
     <title>{title}</title>
+    <script is:inline>
+      // apply the remembered type mode before first paint (no flash)
+      // ?type=mono|sans overrides and remembers (handy for sharing a link)
+      try {
+        const param = new URLSearchParams(location.search).get("type");
+        if (param === "mono" || param === "sans") localStorage.setItem("aoc2026:type", param);
+      } catch {}
+      try {
+        if (localStorage.getItem("aoc2026:type") === "mono") document.documentElement.dataset.type = "mono";
+      } catch {}
+    </script>
   </head>
   <body>
     <header class="site-header">
@@ -31,6 +42,7 @@ const { title, description = "Advent of Code 2026 — solved in Python, JavaScri
         <a href={url("/")}>Days</a>
         <a href={url("lessons/")}>Lessons</a>
         <a href={url("under-the-hood/")}>Under the hood</a>
+        <button class="type-toggle" data-type-toggle title="Switch headings between sans and mono">Aa</button>
       </nav>
     </header>
     <main>
@@ -40,5 +52,19 @@ const { title, description = "Advent of Code 2026 — solved in Python, JavaScri
       Puzzles by <a href="https://adventofcode.com/2026">Advent of Code</a>. Inputs and puzzle texts are not published here;
       paste your own input on a day page — it stays in your browser.
     </footer>
+    <script>
+      const btn = document.querySelector<HTMLButtonElement>("[data-type-toggle]")!;
+      const show = () => (btn.textContent = document.documentElement.dataset.type === "mono" ? "</>" : "Aa");
+      btn.onclick = () => {
+        const mono = document.documentElement.dataset.type !== "mono";
+        if (mono) document.documentElement.dataset.type = "mono";
+        else delete document.documentElement.dataset.type;
+        try {
+          localStorage.setItem("aoc2026:type", mono ? "mono" : "sans");
+        } catch {}
+        show();
+      };
+      show();
+    </script>
   </body>
 </html>

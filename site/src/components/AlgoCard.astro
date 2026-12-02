@@ -1,0 +1,31 @@
+---
+/** One solution variant: name, short title, cost, and an explanation (slot, usually Markdown). */
+interface Props {
+  name: string;
+  title: string;
+  cost?: string;
+}
+const { name, title, cost } = Astro.props;
+---
+
+<section class="card algo-card" data-card data-name={name} data-title={title}>
+  <header>
+    <code class="name">{name}</code>
+    <span class="title">{title}</span>
+    {cost && <span class="cost mono">{cost}</span>}
+  </header>
+  <div class="body"><slot /></div>
+</section>
+
+<style>
+  .algo-card { margin: 0; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.7rem; padding-bottom: 0.6rem; margin-bottom: 0.6rem; border-bottom: 1px dashed var(--border); }
+  .name { color: var(--accent); background: none; padding: 0; font-size: 0.85rem; }
+  .title { font: 700 1.05rem var(--heading); }
+  .cost { margin-left: auto; font-size: 0.78rem; color: var(--muted); border: 1px solid var(--border); padding: 0 0.4rem; border-radius: 2px; }
+  .body { font-size: 0.93rem; }
+  .body :global(> :first-child) { margin-top: 0; }
+  .body :global(> :last-child) { margin-bottom: 0; }
+  .body :global(ol), .body :global(ul) { padding-left: 1.3rem; }
+  .body :global(pre) { font-size: 0.78rem; }
+</style>

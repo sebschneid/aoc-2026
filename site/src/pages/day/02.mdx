@@ -9,6 +9,9 @@ import Day02Viz from "../../components/viz/Day02Viz.astro";
 import RunPanel from "../../components/RunPanel.astro";
 import CodeTabs from "../../components/CodeTabs.astro";
 import BenchTable from "../../components/BenchTable.astro";
+import AlgoCards from "../../components/AlgoCards.astro";
+import AlgoCard from "../../components/AlgoCard.astro";
+import Day02Steps from "../../components/viz/Day02Steps.astro";
 
 ## The problem (in short)
 
@@ -28,26 +31,73 @@ of colors, always hopping to the **next** waypoint of that color (same color = a
 
 ## Algorithm
 
-Only the color index (0–5) of the current position matters, so each step costs O(1) and the whole program O(n).
-Three ways to get each step's distance:
+Only the color index (0–5) of the current position matters, so every step costs O(1) and the whole program O(n).
+The three variants differ in **how a single step's distance is found**. The tables at the bottom of each card show the
+first steps of the input selected above.
 
-| variant | idea | per step |
-|---|---|---|
-| `part1` | **lookup table** of all 36 `(current, destination)` distances, built once | one hash lookup |
-| `part1_mod` | **modular arithmetic**: `(dest − cur − 1) mod 6 + 1` | subtract + modulo |
-| `part1_laps` | **telescoping sum**: don't compute distances at all | one comparison |
+<AlgoCards>
+<AlgoCard name="part1" title="Lookup table" cost="O(n) · 36 entries">
 
-**Why `part1_laps` works.** Each step moves `dest − cur` if the destination is ahead in the cycle, or `dest − cur + 6`
-if it has to wrap around (`dest ≤ cur`). Summing over all steps, the differences cancel pairwise (they *telescope*):
+**Idea:** there are only 6 × 6 = 36 possible `(current, destination)` pairs. Compute each pair's distance **once**,
+then each step is a single lookup.
+
+1. For every pair, count forward from `cur` to the next waypoint of color `dest`: 1 to 6, where the same color means a full lap.
+2. Walk the program: add `DIST[(cur, dest)]` to the total, then move: `cur = dest`.
+
+```python
+DIST = {(c, t): distance(c, t) for c in COLORS for t in COLORS}
+cur, total = "r", 0
+for dest in program:
+    total += DIST[cur, dest]
+    cur = dest
+```
+
+**Trade-off:** easy to verify against the puzzle (the table *is* the rule), and no arithmetic per step,
+but each step pays for a hash lookup. That's cheap in Python, relatively expensive in Rust.
+
+<Day02Steps variant="part1" />
+
+</AlgoCard>
+<AlgoCard name="part1_mod" title="Modular arithmetic" cost="O(n) · no table">
+
+**Idea:** the colors form a cycle of length 6, so the distance forward from index `c` to index `t` is `(t − c) mod 6`,
+except that 0 must become 6 (same color = full lap). Shifting by one does exactly that:
 
 ```
-total = Σ (dest_i − cur_i)  + 6 · #wraps
-      = index(last color) − index(start)  + 6 · #wraps
-      = index(last color) + 6 · #wraps
+distance = (t − c − 1) mod 6 + 1        # 1 … 6
 ```
 
-In other words, the total distance is the robot's final position on the strip: full laps plus the offset of the last color.
-In the table above, the wraps are the cells on or below the diagonal.
+1. Translate each color to its index: `r=0, o=1, y=2, g=3, b=4, v=5`.
+2. Per step: apply the formula, add it, move.
+
+**Pitfall:** `t − c − 1` can be negative. Python's `%` returns 5 for `-1 % 6`, but JS and Rust return −1,
+so they need `((a % n) + n) % n` and `rem_euclid` respectively.
+
+<Day02Steps variant="part1_mod" />
+
+</AlgoCard>
+<AlgoCard name="part1_laps" title="Count the laps" cost="O(n) · 1 comparison">
+
+**Idea:** don't compute distances at all. Each step moves `dest − cur` if `dest` is ahead in the cycle, or
+`dest − cur + 6` if the robot has to wrap around (`dest ≤ cur`). Summed over all steps, the differences cancel pairwise
+(a *telescoping sum*):
+
+```
+total = Σ (dest_i − cur_i) + 6 · #wraps
+      = index(last) − index(start) + 6 · #wraps
+      = index(last) + 6 · #wraps
+```
+
+1. Walk the program, counting steps where `dest ≤ cur`.
+2. Answer: index of the last color + 6 × wraps. That's the robot's final position on the strip.
+
+**Trade-off:** fastest (one comparison per step), but you need the insight first. In the distance table above,
+the wraps are the dashed cells on or below the diagonal.
+
+<Day02Steps variant="part1_laps" />
+
+</AlgoCard>
+</AlgoCards>
 
 ## Run it: three languages in your browser
 

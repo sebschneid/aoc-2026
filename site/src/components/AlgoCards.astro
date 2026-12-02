@@ -1,0 +1,89 @@
+---
+/**
+ * Switchable explanation cards, one per solution variant (children: <AlgoCard>).
+ * Tabs show one card at a time; "side by side" shows all as columns. The choice is remembered.
+ */
+---
+
+<div class="algo" data-algo>
+  <div class="algo-bar">
+    <div class="algo-tabs" role="tablist" data-tabs></div>
+    <button class="btn layout" data-layout aria-pressed="false">⇆ side by side</button>
+  </div>
+  <div class="algo-cards" data-cards><slot /></div>
+</div>
+
+<script>
+  const KEY = "aoc2026:algo-layout";
+  const load = () => {
+    const param = new URLSearchParams(location.search).get("algo"); // ?algo=side|tabs
+    if (param) return param === "side";
+    try {
+      return localStorage.getItem(KEY) === "side";
+    } catch {
+      return false;
+    }
+  };
+  const save = (side: boolean) => {
+    try {
+      localStorage.setItem(KEY, side ? "side" : "tabs");
+    } catch {
+      /* not remembered */
+    }
+  };
+
+  document.querySelectorAll<HTMLElement>("[data-algo]").forEach((root) => {
+    const cards = [...root.querySelectorAll<HTMLElement>("[data-card]")];
+    const tabs = root.querySelector<HTMLElement>("[data-tabs]")!;
+    const layoutBtn = root.querySelector<HTMLButtonElement>("[data-layout]")!;
+    let selected = 0;
+
+    const buttons = cards.map((card, i) => {
+      const b = document.createElement("button");
+      b.className = "algo-tab";
+      b.setAttribute("role", "tab");
+      b.innerHTML = `<code></code><span></span>`;
+      b.querySelector("code")!.textContent = card.dataset.name!;
+      b.querySelector("span")!.textContent = card.dataset.title!;
+      b.onclick = () => {
+        selected = i;
+        update();
+      };
+      tabs.append(b);
+      return b;
+    });
+
+    const update = () => {
+      const side = root.classList.contains("side");
+      buttons.forEach((b, i) => b.setAttribute("aria-selected", String(!side && i === selected)));
+      cards.forEach((c, i) => (c.hidden = !side && i !== selected));
+      tabs.hidden = side;
+      layoutBtn.textContent = side ? "▣ one at a time" : "⇆ side by side";
+      layoutBtn.setAttribute("aria-pressed", String(side));
+    };
+
+    layoutBtn.onclick = () => {
+      root.classList.toggle("side");
+      save(root.classList.contains("side"));
+      update();
+    };
+    root.classList.toggle("side", load());
+    update();
+  });
+</script>
+
+<style>
+  .algo { margin: 1.2rem 0; }
+  .algo-bar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: flex-end; justify-content: space-between; margin-bottom: 0.6rem; }
+  .algo-tabs { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .algo-tabs :global(.algo-tab) {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 0.1rem; cursor: pointer;
+    padding: 0.45rem 0.8rem; border-radius: 4px; border: 1px solid var(--border); background: var(--surface);
+    color: var(--muted); font: 600 0.84rem var(--ui); text-align: left;
+  }
+  .algo-tabs :global(.algo-tab code) { background: none; padding: 0; font-size: 0.72rem; color: var(--accent); }
+  .algo-tabs :global(.algo-tab[aria-selected="true"]) { color: var(--text); border-color: var(--accent); box-shadow: 3px 3px 0 var(--accent-soft); }
+  .layout { margin-left: auto; }
+  .algo.side .algo-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; align-items: start; }
+  .algo.side .algo-cards :global(.algo-card) { margin: 0; }
+</style>

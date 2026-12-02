@@ -12,31 +12,36 @@ const COLORS = "roygbv";
   <div class="canvas-wrap"><canvas></canvas></div>
   <PlayerControls />
   <div class="table-area">
-    <table class="pairs" aria-label="Distance table: rows = current color, columns = destination">
-      <thead>
-        <tr>
-          <th class="corner mono">cur ↓ / to →</th>
-          {COLORS.split("").map((c) => <th class={`mono c-${c}`}>{c}</th>)}
-        </tr>
-      </thead>
-      <tbody>
-        {COLORS.split("").map((r, i) => (
+    <div class="matrix">
+      <span class="axis to mono">to →</span>
+      <span class="axis from mono">from ↓</span>
+      <table class="pairs" aria-label="Distance table: rows = current color, columns = destination">
+        <thead>
           <tr>
-            <th class={`mono c-${r}`}>{r}</th>
-            {COLORS.split("").map((_, j) => (
-              <td data-cell={i * 6 + j}>
-                <span class="d digits">{((j - i - 1 + 12) % 6) + 1}</span>
-                <span class="n mono" />
-              </td>
-            ))}
+            <th></th>
+            {COLORS.split("").map((c) => <th><span class={`chip c-${c}`}>{c}</span></th>)}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {COLORS.split("").map((r, i) => (
+            <tr>
+              <th><span class={`chip c-${r}`}>{r}</span></th>
+              {COLORS.split("").map((_, j) => (
+                <td data-cell={i * 6 + j} class={j <= i ? "wrap" : ""}>
+                  <span class="d digits lcd" data-ghost="8">{((j - i - 1 + 12) % 6) + 1}</span>
+                  <span class="n mono" />
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
     <p class="muted hint">
       Your lookup table: each cell is the distance from the current color (row) to the next waypoint of the destination color
       (column). Its shade shows how often the program used that pair, and the outlined cell is the current step.
-      <span class="wrapnote">Cells on or below the diagonal are <b>wraps</b>, the only thing <code>part1_laps</code> counts.</span>
+      <span class="wrapnote">Cells on or below the diagonal (dashed) are <b>wraps</b>, the only thing <code>part1_laps</code> counts.
+      The small number in a cell's corner is how often that pair was used.</span>
     </p>
   </div>
 </div>
@@ -49,7 +54,7 @@ const COLORS = "roygbv";
 
   const HUES: Record<string, string> = { r: "#e5484d", o: "#f76b15", y: "#f5c400", g: "#30a46c", b: "#0090ff", v: "#8e4ec6" };
   const WINDOW = 36; // waypoints visible on the strip
-  const HEIGHT = 120;
+  const HEIGHT = 92;
 
   const root = document.querySelector<HTMLElement>("[data-day02]")!;
   const canvas = root.querySelector("canvas")!;
@@ -94,7 +99,7 @@ const COLORS = "roygbv";
     const prev = posAt(frame - 1);
     const first = Math.max(0, cur - Math.floor(WINDOW * 0.6));
     const [bg, muted, text, accent] = ["--surface", "--muted", "--text", "--accent"].map(cssVar);
-    const y = 78;
+    const y = 60;
     const r = Math.min(cell * 0.32, 11);
 
     ctx.fillStyle = bg;
@@ -132,12 +137,13 @@ const COLORS = "roygbv";
       ctx.setLineDash([4, 3]);
       ctx.beginPath();
       ctx.moveTo(x0, y - r - 2);
-      ctx.quadraticCurveTo((x0 + x1) / 2, y - r - 10 - (x1 - x0) * 0.35, x1, y - r - 2);
+      const lift = Math.min(y - r - 4, 10 + (x1 - x0) * 0.35); // keep long arcs inside the canvas
+      ctx.quadraticCurveTo((x0 + x1) / 2, y - r - 2 * lift, x1, y - r - 2);
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = text;
       ctx.font = '600 12px "IBM Plex Mono", monospace';
-      ctx.fillText(`+${cur - prev}${wrapped ? " ↻" : ""}`, (x0 + x1) / 2, Math.max(12, y - r - 14 - (x1 - x0) * 0.18));
+      ctx.fillText(`+${cur - prev}${wrapped ? " ↻" : ""}`, (x0 + x1) / 2, Math.max(11, y - r - lift - 6));
     }
     // robot marker
     const xr = (cur - first + 0.5) * cell;
@@ -157,7 +163,7 @@ const COLORS = "roygbv";
     cells.forEach((el, i) => {
       el.style.setProperty("--heat", String(counts[i] / max));
       el.classList.toggle("active", i === active);
-      el.querySelector(".n")!.textContent = counts[i] ? `×${counts[i]}` : "";
+      el.querySelector(".n")!.textContent = counts[i] ? String(counts[i]) : "";
     });
     q("[data-step]").textContent = `${frame}`;
     q("[data-total]").textContent = String(posAt(frame));
@@ -195,20 +201,28 @@ const COLORS = "roygbv";
   canvas { display: block; border-radius: 3px; }
   .table-area { display: grid; grid-template-columns: auto 1fr; gap: 1.2rem; align-items: start; margin-top: 1rem; }
   @media (max-width: 640px) { .table-area { grid-template-columns: 1fr; } }
-  .pairs { width: auto; border-collapse: separate; border-spacing: 3px; }
-  .pairs th, .pairs td { border: 0; padding: 0; text-align: center; }
-  .pairs th { font-size: 0.85rem; text-transform: none; padding: 0 0.3rem; }
-  .pairs .corner { font-size: 0.62rem; color: var(--muted); }
+  .matrix { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto 1fr; justify-items: start; }
+  .axis { font-size: 0.68rem; color: var(--muted); }
+  .axis.to { grid-column: 2; padding-left: 2.4rem; }
+  .axis.from { grid-row: 2; writing-mode: vertical-rl; transform: rotate(180deg); padding-bottom: 2.4rem; align-self: end; }
+  .pairs { width: auto; border-collapse: separate; border-spacing: 4px; grid-column: 2; grid-row: 2; }
+  .pairs th, .pairs td { border: 0; padding: 0; text-align: center; vertical-align: middle; }
+  .pairs th { width: 2rem; height: 2rem; }
+  .chip {
+    display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%;
+    color: #fff; font: 600 0.85rem var(--mono); text-transform: none; letter-spacing: 0;
+  }
   .pairs td {
-    width: 3.1rem; height: 2.6rem; border-radius: 3px; position: relative;
-    background: color-mix(in srgb, var(--accent) calc(var(--heat, 0) * 70%), var(--surface-2));
+    width: 2.9rem; height: 2.9rem; border-radius: 4px; position: relative;
+    background: color-mix(in srgb, var(--accent) calc(var(--heat, 0) * 65%), var(--surface-2));
     outline: 2px solid transparent; outline-offset: -2px;
   }
+  .pairs td.wrap::after { content: ""; position: absolute; inset: 3px; border: 1px dashed color-mix(in srgb, var(--hop) 55%, transparent); border-radius: 2px; pointer-events: none; }
   .pairs td.active { outline-color: var(--text); }
-  .pairs .d { display: block; font-size: 0.95rem; line-height: 1.6rem; }
-  .pairs .n { display: block; font-size: 0.6rem; color: var(--muted); line-height: 0.8rem; min-height: 0.8rem; }
-  .c-r { color: #e5484d; } .c-o { color: #f76b15; } .c-y { color: #d4a800; }
-  .c-g { color: #30a46c; } .c-b { color: #0090ff; } .c-v { color: #8e4ec6; }
+  .pairs .d { font-size: 1.15rem; line-height: 1; }
+  .pairs .n { position: absolute; right: 4px; bottom: 2px; font-size: 0.6rem; color: var(--text); opacity: 0.7; }
+  .chip.c-r { background: #e5484d; } .chip.c-o { background: #f76b15; } .chip.c-y { background: #e0b000; }
+  .chip.c-g { background: #30a46c; } .chip.c-b { background: #0090ff; } .chip.c-v { background: #8e4ec6; }
   .hint { font-size: 0.82rem; margin: 0; }
   .wrapnote { display: block; margin-top: 0.5rem; }
 </style>

@@ -1,0 +1,88 @@
+---
+/** The first steps of the current input, computed the way one variant does it. */
+interface Props {
+  variant: "part1" | "part1_mod" | "part1_laps";
+}
+const { variant } = Astro.props;
+const HEAD: Record<Props["variant"], string[]> = {
+  part1: ["#", "pair", "DIST[pair]", "total"],
+  part1_mod: ["#", "cur → dest", "(dest − cur − 1) mod 6 + 1", "total"],
+  part1_laps: ["#", "cur → dest", "dest ≤ cur ?", "wraps"],
+};
+---
+
+<div class="steps" data-steps={variant}>
+  <table>
+    <thead><tr>{HEAD[variant].map((h) => <th>{h}</th>)}</tr></thead>
+    <tbody></tbody>
+  </table>
+  <p class="foot mono" data-foot></p>
+</div>
+
+<script>
+  import { COLORS, trace } from "@aoc/js/days/day02.ts";
+  import { currentInput, onInputChange } from "../../lib/input";
+
+  const ROWS = 6;
+  const mod = (a: number, n: number) => ((a % n) + n) % n;
+  const chip = (i: number) => `<span class="chip c-${COLORS[i]}">${COLORS[i]}</span>`;
+  const num = (n: number | string) => `<span class="digits">${n}</span>`;
+
+  function render(root: HTMLElement): void {
+    const variant = root.dataset.steps!;
+    const t = trace(currentInput(2).text);
+    const rows: string[] = [];
+    let cur = 0;
+    let total = 0;
+    let wraps = 0;
+    for (let k = 0; k < Math.min(ROWS, t.dest.length); k++) {
+      const dest = t.dest[k];
+      const d = mod(dest - cur - 1, 6) + 1;
+      total += d;
+      const wrap = dest <= cur;
+      if (wrap) wraps++;
+      const cells =
+        variant === "part1"
+          ? [`(${chip(cur)}, ${chip(dest)})`, num(d), num(total)]
+          : variant === "part1_mod"
+            ? [`${chip(cur)}${cur} → ${chip(dest)}${dest}`, `(${dest} − ${cur} − 1) mod 6 + 1 = ${num(d)}`, num(total)]
+            : [`${chip(cur)}${cur} → ${chip(dest)}${dest}`, wrap ? `<b class="yes">yes ↻</b>` : "no", num(wraps)];
+      rows.push(`<tr><td>${k + 1}</td>${cells.map((c) => `<td>${c}</td>`).join("")}</tr>`);
+      cur = dest;
+    }
+    root.querySelector("tbody")!.innerHTML = rows.join("");
+
+    const n = t.dest.length;
+    const last = n ? t.dest[n - 1] : 0;
+    const allWraps = t.wrap.filter(Boolean).length;
+    const foot = root.querySelector<HTMLElement>("[data-foot]")!;
+    foot.innerHTML =
+      n <= ROWS
+        ? ""
+        : variant === "part1_laps"
+          ? `… all ${n} steps: last = ${COLORS[last]} (${last}), wraps = ${allWraps} → ${last} + 6 · ${allWraps} = ${num(last + 6 * allWraps)}`
+          : `… ${n - ROWS} more steps → total ${num(t.pos[n - 1])}`;
+  }
+
+  const all = () => document.querySelectorAll<HTMLElement>("[data-steps]").forEach(render);
+  onInputChange(all);
+  all();
+</script>
+
+<style>
+  .steps { margin: 0.8rem 0 0; overflow-x: auto; }
+  table { font-size: 0.8rem; }
+  th { font-size: 0.68rem; white-space: nowrap; }
+  .steps :global(td) { padding: 0.3rem 0.5rem; white-space: nowrap; font-family: var(--mono); }
+  .steps :global(td .digits) { color: var(--accent); }
+  .steps :global(.yes) { color: var(--hop); }
+  .steps :global(.chip) {
+    display: inline-block; width: 1.25em; height: 1.25em; line-height: 1.25em; border-radius: 50%;
+    text-align: center; color: #fff; font-weight: 600; font-size: 0.85em; margin-right: 0.25em;
+  }
+  .steps :global(.c-r) { background: #e5484d; } .steps :global(.c-o) { background: #f76b15; }
+  .steps :global(.c-y) { background: #e0b000; } .steps :global(.c-g) { background: #30a46c; }
+  .steps :global(.c-b) { background: #0090ff; } .steps :global(.c-v) { background: #8e4ec6; }
+  .foot { font-size: 0.75rem; color: var(--muted); margin: 0.4rem 0 0; }
+  .foot :global(.digits) { color: var(--accent); }
+</style>

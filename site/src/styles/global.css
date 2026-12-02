@@ -43,6 +43,9 @@
   --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --digits: "DSEG7", var(--mono);
+  /* type roles; html[data-type="mono"] switches headings and UI to mono (toggle in the header) */
+  --heading: var(--sans);
+  --ui: var(--sans);
   color-scheme: light;
 }
 
@@ -106,7 +109,7 @@ a:hover { text-decoration-thickness: 2px; }
 code, pre, kbd { font-family: var(--mono); font-size: 0.88em; }
 :not(pre) > code { background: var(--surface-2); padding: 0.1em 0.35em; border-radius: 3px; }
 pre.astro-code { padding: 1rem; border-radius: 4px; overflow-x: auto; border: 1px solid var(--border); font-size: 0.84rem; line-height: 1.55; }
-h1, h2, h3 { font-family: var(--sans); font-weight: 700; line-height: 1.2; letter-spacing: -0.015em; }
+h1, h2, h3 { font-family: var(--heading); font-weight: 700; line-height: 1.2; letter-spacing: -0.015em; }
 h1 { text-shadow: 0 0 18px var(--glow); }
 h2 { margin-top: 2.8rem; font-size: 1.35rem; }
 h2::before { content: "## "; font-family: var(--mono); font-weight: 500; color: var(--accent); text-shadow: 0 0 10px var(--glow); }
@@ -153,7 +156,7 @@ main { max-width: 940px; margin: 0 auto; padding: 1.5rem 16px 4rem; }
   box-shadow: 4px 4px 0 var(--accent-soft);
 }
 .btn {
-  font: 600 0.84rem var(--sans); cursor: pointer; padding: 0.35rem 0.8rem; border-radius: 3px;
+  font: 600 0.84rem var(--ui); cursor: pointer; padding: 0.35rem 0.8rem; border-radius: 3px;
   border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
   box-shadow: 2px 2px 0 var(--shadow); transition: transform 0.06s, box-shadow 0.06s;
 }
@@ -173,3 +176,15 @@ main { max-width: 940px; margin: 0 auto; padding: 1.5rem 16px 4rem; }
 .unit { font: 500 0.8em var(--mono); color: var(--muted); margin-left: 0.25em; }
 .table-wrap { overflow-x: auto; }
 input[type="range"] { accent-color: var(--accent); }
+
+/* Mono type mode: headings + UI in Plex Mono, slightly tighter sizes to compensate for the wider glyphs. */
+:root[data-type="mono"] { --heading: var(--mono); --ui: var(--mono); }
+:root[data-type="mono"] h1 { letter-spacing: -0.03em; }
+:root[data-type="mono"] h2 { font-size: 1.28rem; }
+:root[data-type="mono"] .btn { font-weight: 500; font-size: 0.8rem; }
+
+.type-toggle {
+  font: 500 0.78rem var(--mono); cursor: pointer; padding: 0.1rem 0.45rem; margin-left: 0.4rem;
+  border: 1px solid var(--border); border-radius: 3px; background: none; color: var(--muted);
+}
+.type-toggle:hover { color: var(--accent); border-color: var(--accent); }

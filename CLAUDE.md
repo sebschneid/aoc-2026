@@ -27,5 +27,6 @@ and lessons are a first-class deliverable, not an afterthought.
 5. Viz: `site/src/components/viz/DayNNViz.astro`, reusing `viz/player.ts`, `viz/grid.ts`, `PlayerControls`;
    must read `currentInput(N)` and stay usable on large generated inputs.
 6. Page: copy `site/src/pages/day/_template.mdx` → `NN.mdx` (fixed section order: problem, input editor, viz,
-   algorithm, run panel, code, language notes, benchmarks); entry in `site/src/lib/days.ts`; new insights in
+   algorithm as `<AlgoCards>` with one `<AlgoCard>` per variant (idea, steps, pseudo-code, trade-off; live step table
+   where it helps), run panel, code, language notes, benchmarks); entry in `site/src/lib/days.ts`; new insights in
    `site/src/pages/lessons.mdx`. The run table lists variants automatically.
