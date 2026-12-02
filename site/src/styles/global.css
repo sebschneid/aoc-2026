@@ -1,6 +1,6 @@
 /*
  * Modern retro: phosphor/terminal vibe, teal-green accent, hard offset shadows.
- * Type roles: Plex Sans for text, Plex Mono only for highlights (code, tags, prompts),
+ * Type roles: Plex Sans for text, JetBrains Mono only for highlights (code, tags, prompts),
  * DSEG7 (7-segment LCD) for numbers.
  */
 @font-face {
@@ -40,7 +40,7 @@
   --floor: #fbfaf6;
   --path: #d6336c;
   --hop: #6f42c1;
-  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --digits: "DSEG7", var(--mono);
   /* type roles; html[data-type="mono"] switches headings and UI to mono (toggle in the header) */
@@ -177,7 +177,7 @@ main { max-width: 940px; margin: 0 auto; padding: 1.5rem 16px 4rem; }
 .table-wrap { overflow-x: auto; }
 input[type="range"] { accent-color: var(--accent); }
 
-/* Mono type mode: headings + UI in Plex Mono, slightly tighter sizes to compensate for the wider glyphs. */
+/* Mono type mode: headings + UI in JetBrains Mono, slightly tighter sizes to compensate for the wider glyphs. */
 :root[data-type="mono"] { --heading: var(--mono); --ui: var(--mono); }
 :root[data-type="mono"] h1 { letter-spacing: -0.03em; }
 :root[data-type="mono"] h2 { font-size: 1.28rem; }
