@@ -7,11 +7,12 @@ const slots = Array.from({ length: TOTAL_DAYS }, (_, i) => i + 1).map((day) => (
 
 <Base title="AoC 2026 — Python · JavaScript · Rust">
   <section class="hero">
-    <h1>Advent of Code 2026</h1>
-    <p>
-      Every puzzle solved in <span class="lang-python hl">Python</span>, <span class="lang-js hl">JavaScript</span> and
-      <span class="lang-rust hl">Rust</span>. Each day has an animated walkthrough, runs all three languages
-      in your browser, and compares them natively: what's easy or hard to express in each language, and what makes it fast.
+    <p class="prompt mono">$ ./advent --year 2026 --langs python,js,rust</p>
+    <h1>Advent of Code <span class="year">2026</span></h1>
+    <p class="lead">
+      Every puzzle solved in <span class="lang-python hl">Python</span>, <span class="lang-js hl">JavaScript</span>{" "}
+      and <span class="lang-rust hl">Rust</span>. Each day has an animated walkthrough, runs all three languages in your
+      browser, and compares them natively: what's easy or hard to express in each language, and what makes it fast.
     </p>
   </section>
   <ol class="calendar">
@@ -29,7 +30,7 @@ const slots = Array.from({ length: TOTAL_DAYS }, (_, i) => i + 1).map((day) => (
         ) : (
           <li class="todo">
             <span class="num mono">{pad(day)}</span>
-            <span class="muted">not yet</span>
+            <span class="muted mono">locked</span>
           </li>
         ),
       )
@@ -38,16 +39,25 @@ const slots = Array.from({ length: TOTAL_DAYS }, (_, i) => i + 1).map((day) => (
 </Base>
 
 <style>
-  .hero h1 { font-size: 2.4rem; margin: 0.5rem 0; }
-  .hero p { max-width: 60ch; color: var(--muted); }
+  .hero { padding: 2rem 0 0.5rem; }
+  .prompt { color: var(--muted); font-size: 0.85rem; margin: 0; }
+  .prompt::first-letter { color: var(--accent); }
+  .hero h1 { font-size: clamp(2rem, 6vw, 3.2rem); margin: 0.4rem 0 0.8rem; }
+  .year { color: var(--accent); }
+  .lead { max-width: 62ch; color: var(--muted); font-size: 1.05rem; }
   .hl { color: var(--lang); font-weight: 600; }
-  .calendar { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.8rem; margin-top: 2rem; }
-  .calendar li { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); min-height: 8rem; }
-  .calendar a, .calendar .todo { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.9rem; height: 100%; text-decoration: none; color: inherit; }
-  .done:hover { border-color: var(--accent); }
-  .todo { opacity: 0.55; }
-  .num { font-size: 1.4rem; color: var(--accent); font-weight: 700; }
-  .title { font-weight: 600; }
-  .summary { font-size: 0.82rem; line-height: 1.4; }
+  .calendar {
+    list-style: none; padding: 0; margin-top: 2.5rem;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem;
+  }
+  .calendar li { border: 1px solid var(--border); border-radius: 4px; background: var(--surface); min-height: 8.5rem; }
+  .calendar a, .calendar .todo { display: flex; flex-direction: column; gap: 0.3rem; padding: 0.9rem; height: 100%; text-decoration: none; color: inherit; }
+  .done { box-shadow: 4px 4px 0 var(--accent-soft); transition: transform 0.1s, box-shadow 0.1s; }
+  .done:hover { border-color: var(--accent); transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--accent), 0 0 24px var(--glow); }
+  .todo { border-style: dashed !important; background: transparent !important; opacity: 0.6; }
+  .num { font: 700 1.6rem var(--mono); color: var(--accent); text-shadow: 0 0 12px var(--glow); line-height: 1.1; }
+  .todo .num { color: var(--muted); text-shadow: none; }
+  .title { font: 600 1rem var(--mono); }
+  .summary { font-size: 0.83rem; line-height: 1.45; }
   .tags { font-size: 0.72rem; color: var(--muted); margin-top: auto; }
 </style>

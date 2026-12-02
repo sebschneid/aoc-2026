@@ -16,11 +16,17 @@ const { title, description = "Advent of Code 2026 — solved in Python, JavaScri
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
     <link rel="icon" href={url("favicon.svg")} type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&family=IBM+Plex+Sans:wght@400;600&display=swap"
+    />
     <title>{title}</title>
   </head>
   <body>
     <header class="site-header">
-      <a class="brand" href={url("/")}><span class="star">★</span> AoC 2026 <span class="dim">· py · js · rs</span></a>
+      <a class="brand" href={url("/")}><span class="star">★</span> aoc_2026 <span class="dim">py·js·rs</span><span class="cursor"></span></a>
       <nav>
         <a href={url("/")}>Days</a>
         <a href={url("lessons/")}>Lessons</a>

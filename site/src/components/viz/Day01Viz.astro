@@ -3,7 +3,7 @@ import PlayerControls from "../PlayerControls.astro";
 ---
 
 <div class="card viz" data-day01>
-  <canvas></canvas>
+  <div class="canvas-wrap"><canvas></canvas></div>
   <p class="caption mono" data-caption></p>
   <p class="caption mono muted" data-hover>&nbsp;</p>
   <PlayerControls />
@@ -34,7 +34,7 @@ import PlayerControls from "../PlayerControls.astro";
   let counts = new Int32Array(0);
 
   function size(): void {
-    const w = canvas.parentElement!.clientWidth - 2;
+    const w = canvas.parentElement!.clientWidth;
     const dpr = window.devicePixelRatio || 1;
     canvas.style.width = `${w}px`;
     canvas.style.height = `${HEIGHT}px`;
@@ -57,7 +57,7 @@ import PlayerControls from "../PlayerControls.astro";
     const unit = (HEIGHT - PAD) / t.maxCount;
     const [bg, bar, accent, flash, text, low] = ["--surface", "--wall", "--accent", "--path", "--text", "--hop"].map(cssVar);
     const [top, bottom] = extremes();
-    const current = frame > 0 && frame <= t.ids.length ? slot.get(t.ids[frame - 1]) : undefined;
+    const current = frame > 0 && frame < t.ids.length ? slot.get(t.ids[frame - 1]) : undefined;
 
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, HEIGHT);
@@ -101,7 +101,7 @@ import PlayerControls from "../PlayerControls.astro";
     slot = new Map(t.distinct.map((id, i) => [id, i]));
     size();
     player.speed = Math.max(player.speed, Math.round(t.ids.length / 8));
-    player.reset(t.ids.length);
+    player.reset(t.ids.length, t.ids.length); // show the result first; ▶ replays from the start
   }
 
   canvas.addEventListener("mousemove", (ev) => {
@@ -118,7 +118,8 @@ import PlayerControls from "../PlayerControls.astro";
 </script>
 
 <style>
-  canvas { display: block; border-radius: 4px; }
+  .canvas-wrap { width: 100%; }
+  canvas { display: block; border-radius: 3px; }
   .caption { margin: 0.5rem 0 0; font-size: 0.86rem; min-height: 1.4em; }
   .hint { font-size: 0.8rem; margin: 0.5rem 0 0; }
   .key { white-space: nowrap; margin-left: 0.4rem; }
