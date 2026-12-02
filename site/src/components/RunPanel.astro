@@ -79,9 +79,12 @@ const LANGS = [
         const mark =
           answer !== want ? ` ✗ (${source === "sample" ? "expected" : "others say"} ${want})` : source === "sample" ? " ✓" : "";
         el.className = `cell mono ${mark.includes("✗") ? "bad" : "done"}`;
-        el.innerHTML = `<b></b><small></small>`;
-        el.querySelector("b")!.textContent = answer + mark;
-        el.querySelector("small")!.textContent = `${ms < 1 ? ms.toFixed(3) : ms.toFixed(1)} ms`;
+        el.innerHTML = `<b><span class="ans"></span><span class="mark"></span></b><small><span class="digits"></span><span class="unit">ms</span></small>`;
+        const ans = el.querySelector<HTMLElement>(".ans")!;
+        ans.textContent = answer;
+        if (/^-?\d+$/.test(answer)) ans.className = "ans digits";
+        el.querySelector(".mark")!.textContent = mark;
+        el.querySelector("small .digits")!.textContent = ms < 1 ? ms.toFixed(3) : ms.toFixed(1);
       } catch (err) {
         if ((err as Error).message === NOT_AVAILABLE) {
           el.className = "cell mono na";
@@ -136,6 +139,9 @@ const LANGS = [
   .dot { display: inline-block; width: 0.6em; height: 0.6em; border-radius: 50%; background: var(--lang); margin-right: 0.35em; }
   .cell { min-width: 9rem; }
   .cell :global(b) { display: block; font-weight: 600; }
+  .cell :global(.ans.digits) { color: var(--accent); font-size: 0.95rem; text-shadow: 0 0 8px var(--glow); }
+  .cell :global(.mark) { font-family: var(--mono); font-size: 0.85rem; }
+  .cell :global(small .digits) { font-size: 0.72rem; font-weight: 400; }
   .cell :global(small) { color: var(--muted); }
   .cell.running { color: var(--muted); }
   .cell.bad { color: var(--err); }

@@ -15,6 +15,12 @@ export const DAYS: DayMeta[] = [
     tags: ["counting", "top-k", "hashing vs. arrays"],
     summary: "The three most and least common IDs: hash map, counting array, Counter or pandas?",
   },
+  {
+    day: 2,
+    title: "Fulminating Farmland",
+    tags: ["modular arithmetic", "lookup table", "telescoping sum"],
+    summary: "A robot hopping along a colour cycle: lookup table, modulo, or just count the laps?",
+  },
 ];
 
 export const pad = (day: number) => String(day).padStart(2, "0");

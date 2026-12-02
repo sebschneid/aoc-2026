@@ -8,7 +8,7 @@ const slots = Array.from({ length: TOTAL_DAYS }, (_, i) => i + 1).map((day) => (
 <Base title="AoC 2026 — Python · JavaScript · Rust">
   <section class="hero">
     <p class="prompt mono">$ ./advent --year 2026 --langs python,js,rust</p>
-    <h1>Advent of Code <span class="year">2026</span></h1>
+    <h1>Advent of Code <span class="year digits lcd" data-ghost="8888">2026</span></h1>
     <p class="lead">
       Every puzzle solved in <span class="lang-python hl">Python</span>, <span class="lang-js hl">JavaScript</span>{" "}
       and <span class="lang-rust hl">Rust</span>. Each day has an animated walkthrough, runs all three languages in your
@@ -21,7 +21,7 @@ const slots = Array.from({ length: TOTAL_DAYS }, (_, i) => i + 1).map((day) => (
         meta ? (
           <li class="done">
             <a href={url(`day/${pad(day)}/`)}>
-              <span class="num mono">{pad(day)}</span>
+              <span class="num digits lcd" data-ghost="88">{pad(day)}</span>
               <span class="title">{meta.title}</span>
               <span class="summary muted">{meta.summary}</span>
               <span class="tags mono">{meta.tags.join(" · ")}</span>
@@ -29,7 +29,7 @@ const slots = Array.from({ length: TOTAL_DAYS }, (_, i) => i + 1).map((day) => (
           </li>
         ) : (
           <li class="todo">
-            <span class="num mono">{pad(day)}</span>
+            <span class="num digits lcd" data-ghost="88">{pad(day)}</span>
             <span class="muted mono">locked</span>
           </li>
         ),
@@ -43,7 +43,7 @@ const slots = Array.from({ length: TOTAL_DAYS }, (_, i) => i + 1).map((day) => (
   .prompt { color: var(--muted); font-size: 0.85rem; margin: 0; }
   .prompt::first-letter { color: var(--accent); }
   .hero h1 { font-size: clamp(2rem, 6vw, 3.2rem); margin: 0.4rem 0 0.8rem; }
-  .year { color: var(--accent); }
+  .year { color: var(--accent); font-size: 0.82em; margin-left: 0.15em; text-shadow: 0 0 22px var(--glow); }
   .lead { max-width: 62ch; color: var(--muted); font-size: 1.05rem; }
   .hl { color: var(--lang); font-weight: 600; }
   .calendar {
@@ -55,9 +55,9 @@ const slots = Array.from({ length: TOTAL_DAYS }, (_, i) => i + 1).map((day) => (
   .done { box-shadow: 4px 4px 0 var(--accent-soft); transition: transform 0.1s, box-shadow 0.1s; }
   .done:hover { border-color: var(--accent); transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--accent), 0 0 24px var(--glow); }
   .todo { border-style: dashed !important; background: transparent !important; opacity: 0.6; }
-  .num { font: 700 1.6rem var(--mono); color: var(--accent); text-shadow: 0 0 12px var(--glow); line-height: 1.1; }
+  .num { font-size: 1.7rem; color: var(--accent); text-shadow: 0 0 12px var(--glow); line-height: 1.1; margin-bottom: 0.3rem; align-self: flex-start; }
   .todo .num { color: var(--muted); text-shadow: none; }
-  .title { font: 600 1rem var(--mono); }
+  .title { font-weight: 600; font-size: 1.02rem; }
   .summary { font-size: 0.83rem; line-height: 1.45; }
   .tags { font-size: 0.72rem; color: var(--muted); margin-top: auto; }
 </style>

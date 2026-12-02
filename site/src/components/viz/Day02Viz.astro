@@ -1,0 +1,214 @@
+---
+import PlayerControls from "../PlayerControls.astro";
+const COLORS = "roygbv";
+---
+
+<div class="card viz" data-day02>
+  <div class="stats">
+    <div><span class="label">step</span><span class="digits" data-step>0</span></div>
+    <div><span class="label">distance</span><span class="digits big" data-total>0</span></div>
+    <div><span class="label">laps (wraps)</span><span class="digits" data-laps>0</span></div>
+  </div>
+  <div class="canvas-wrap"><canvas></canvas></div>
+  <PlayerControls />
+  <div class="table-area">
+    <table class="pairs" aria-label="Distance table: rows = current color, columns = destination">
+      <thead>
+        <tr>
+          <th class="corner mono">cur ↓ / to →</th>
+          {COLORS.split("").map((c) => <th class={`mono c-${c}`}>{c}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {COLORS.split("").map((r, i) => (
+          <tr>
+            <th class={`mono c-${r}`}>{r}</th>
+            {COLORS.split("").map((_, j) => (
+              <td data-cell={i * 6 + j}>
+                <span class="d digits">{((j - i - 1 + 12) % 6) + 1}</span>
+                <span class="n mono" />
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+    <p class="muted hint">
+      Your lookup table: each cell is the distance from the current color (row) to the next waypoint of the destination color
+      (column). Its shade shows how often the program used that pair, and the outlined cell is the current step.
+      <span class="wrapnote">Cells on or below the diagonal are <b>wraps</b>, the only thing <code>part1_laps</code> counts.</span>
+    </p>
+  </div>
+</div>
+
+<script>
+  import { trace, COLORS, type Day02Trace } from "@aoc/js/days/day02.ts";
+  import { Player, bindControls } from "../../viz/player";
+  import { cssVar } from "../../viz/grid";
+  import { currentInput, onInputChange } from "../../lib/input";
+
+  const HUES: Record<string, string> = { r: "#e5484d", o: "#f76b15", y: "#f5c400", g: "#30a46c", b: "#0090ff", v: "#8e4ec6" };
+  const WINDOW = 36; // waypoints visible on the strip
+  const HEIGHT = 120;
+
+  const root = document.querySelector<HTMLElement>("[data-day02]")!;
+  const canvas = root.querySelector("canvas")!;
+  const ctx = canvas.getContext("2d")!;
+  const q = (sel: string) => root.querySelector<HTMLElement>(sel)!;
+  const cells = [...root.querySelectorAll<HTMLElement>("[data-cell]")];
+
+  let t: Day02Trace;
+  // Pair usage counts, updated incrementally while playing forward (recomputed on seek back).
+  let counts = new Int32Array(36);
+  let counted = 0;
+  let wraps = 0;
+
+  function size(): void {
+    const w = canvas.parentElement!.clientWidth;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.style.width = `${w}px`;
+    canvas.style.height = `${HEIGHT}px`;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(HEIGHT * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  const posAt = (f: number) => (f > 0 ? t.pos[f - 1] : 0);
+
+  function countUpTo(frame: number): void {
+    if (frame < counted) {
+      counts = new Int32Array(36);
+      counted = 0;
+      wraps = 0;
+    }
+    for (; counted < frame; counted++) {
+      counts[(posAt(counted) % 6) * 6 + t.dest[counted]]++;
+      if (t.wrap[counted]) wraps++;
+    }
+  }
+
+  function drawStrip(frame: number): void {
+    const w = canvas.clientWidth;
+    const cell = w / WINDOW;
+    const cur = posAt(frame);
+    const prev = posAt(frame - 1);
+    const first = Math.max(0, cur - Math.floor(WINDOW * 0.6));
+    const [bg, muted, text, accent] = ["--surface", "--muted", "--text", "--accent"].map(cssVar);
+    const y = 78;
+    const r = Math.min(cell * 0.32, 11);
+
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, HEIGHT);
+    ctx.textAlign = "center";
+    for (let k = 0; k < WINDOW; k++) {
+      const p = first + k;
+      const x = (k + 0.5) * cell;
+      const color = COLORS[p % 6];
+      const visited = p <= cur;
+      ctx.globalAlpha = visited ? 0.35 : 1;
+      ctx.fillStyle = HUES[color];
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      if (cell > 16) {
+        ctx.fillStyle = "#fff";
+        ctx.font = `600 ${Math.round(r * 1.1)}px "IBM Plex Mono", monospace`;
+        ctx.fillText(color, x, y + r * 0.4);
+      }
+      if (p % 6 === 0) {
+        ctx.fillStyle = muted;
+        ctx.font = '10px "IBM Plex Mono", monospace';
+        ctx.fillText(String(p), x, y + r + 14);
+      }
+    }
+    // jump arc from the previous to the current waypoint
+    if (frame > 0 && prev >= first) {
+      const x0 = (prev - first + 0.5) * cell;
+      const x1 = (cur - first + 0.5) * cell;
+      const wrapped = t.wrap[frame - 1];
+      ctx.strokeStyle = wrapped ? cssVar("--hop") : accent;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(x0, y - r - 2);
+      ctx.quadraticCurveTo((x0 + x1) / 2, y - r - 10 - (x1 - x0) * 0.35, x1, y - r - 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = text;
+      ctx.font = '600 12px "IBM Plex Mono", monospace';
+      ctx.fillText(`+${cur - prev}${wrapped ? " ↻" : ""}`, (x0 + x1) / 2, Math.max(12, y - r - 14 - (x1 - x0) * 0.18));
+    }
+    // robot marker
+    const xr = (cur - first + 0.5) * cell;
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.moveTo(xr - 7, y - r - 16);
+    ctx.lineTo(xr + 7, y - r - 16);
+    ctx.lineTo(xr, y - r - 6);
+    ctx.fill();
+  }
+
+  function render(frame: number): void {
+    countUpTo(frame);
+    drawStrip(frame);
+    const max = Math.max(1, ...counts);
+    const active = frame > 0 ? (posAt(frame - 1) % 6) * 6 + t.dest[frame - 1] : -1;
+    cells.forEach((el, i) => {
+      el.style.setProperty("--heat", String(counts[i] / max));
+      el.classList.toggle("active", i === active);
+      el.querySelector(".n")!.textContent = counts[i] ? `×${counts[i]}` : "";
+    });
+    q("[data-step]").textContent = `${frame}`;
+    q("[data-total]").textContent = String(posAt(frame));
+    q("[data-laps]").textContent = String(wraps);
+  }
+
+  const player = new Player(0, render, () => updateControls());
+  const updateControls = bindControls(root, player);
+
+  function load(text: string): void {
+    t = trace(text);
+    counts = new Int32Array(36);
+    counted = 0;
+    wraps = 0;
+    size();
+    player.speed = Math.max(8, Math.min(2000, Math.round(t.dest.length / 20)));
+    player.reset(t.dest.length, t.dest.length); // show the result; ▶ replays
+  }
+
+  onInputChange(() => load(currentInput(2).text));
+  window.addEventListener("resize", () => {
+    size();
+    render(player.frame);
+  });
+  load(currentInput(2).text);
+</script>
+
+<style>
+  .stats { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; align-items: baseline; margin-bottom: 0.4rem; }
+  .stats > div { display: flex; flex-direction: column; }
+  .label { font: 500 0.7rem var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .stats .digits { font-size: 1.1rem; color: var(--text); }
+  .stats .big { font-size: 1.7rem; color: var(--accent); text-shadow: 0 0 14px var(--glow); }
+  .canvas-wrap { width: 100%; }
+  canvas { display: block; border-radius: 3px; }
+  .table-area { display: grid; grid-template-columns: auto 1fr; gap: 1.2rem; align-items: start; margin-top: 1rem; }
+  @media (max-width: 640px) { .table-area { grid-template-columns: 1fr; } }
+  .pairs { width: auto; border-collapse: separate; border-spacing: 3px; }
+  .pairs th, .pairs td { border: 0; padding: 0; text-align: center; }
+  .pairs th { font-size: 0.85rem; text-transform: none; padding: 0 0.3rem; }
+  .pairs .corner { font-size: 0.62rem; color: var(--muted); }
+  .pairs td {
+    width: 3.1rem; height: 2.6rem; border-radius: 3px; position: relative;
+    background: color-mix(in srgb, var(--accent) calc(var(--heat, 0) * 70%), var(--surface-2));
+    outline: 2px solid transparent; outline-offset: -2px;
+  }
+  .pairs td.active { outline-color: var(--text); }
+  .pairs .d { display: block; font-size: 0.95rem; line-height: 1.6rem; }
+  .pairs .n { display: block; font-size: 0.6rem; color: var(--muted); line-height: 0.8rem; min-height: 0.8rem; }
+  .c-r { color: #e5484d; } .c-o { color: #f76b15; } .c-y { color: #d4a800; }
+  .c-g { color: #30a46c; } .c-b { color: #0090ff; } .c-v { color: #8e4ec6; }
+  .hint { font-size: 0.82rem; margin: 0; }
+  .wrapnote { display: block; margin-top: 0.5rem; }
+</style>

@@ -12,7 +12,7 @@ const next = DAYS[idx + 1];
 <Base title={`Day ${pad(day)} · ${title} — AoC 2026`}>
   <article class="day">
     <p class="eyebrow">
-      Day {pad(day)}
+      Day <span class="digits lcd" data-ghost="88">{pad(day)}</span>
       {day > 0 && <a href={`https://adventofcode.com/2026/day/${day}`}>puzzle ↗</a>}
     </p>
     <h1>{title}</h1>

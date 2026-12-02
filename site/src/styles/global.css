@@ -1,4 +1,21 @@
-/* Modern retro: terminal/phosphor vibe, IBM Plex type, teal-green accent, hard offset shadows. */
+/*
+ * Modern retro: phosphor/terminal vibe, teal-green accent, hard offset shadows.
+ * Type roles: Plex Sans for text, Plex Mono only for highlights (code, tags, prompts),
+ * DSEG7 (7-segment LCD) for numbers.
+ */
+@font-face {
+  font-family: "DSEG7";
+  src: url("../fonts/DSEG7Classic-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DSEG7";
+  src: url("../fonts/DSEG7Classic-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
 :root {
   --bg: #f3f1ea;
   --surface: #fbfaf6;
@@ -25,6 +42,7 @@
   --hop: #6f42c1;
   --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --digits: "DSEG7", var(--mono);
   color-scheme: light;
 }
 
@@ -88,11 +106,11 @@ a:hover { text-decoration-thickness: 2px; }
 code, pre, kbd { font-family: var(--mono); font-size: 0.88em; }
 :not(pre) > code { background: var(--surface-2); padding: 0.1em 0.35em; border-radius: 3px; }
 pre.astro-code { padding: 1rem; border-radius: 4px; overflow-x: auto; border: 1px solid var(--border); font-size: 0.84rem; line-height: 1.55; }
-h1, h2, h3 { font-family: var(--mono); line-height: 1.25; letter-spacing: -0.01em; }
+h1, h2, h3 { font-family: var(--sans); font-weight: 700; line-height: 1.2; letter-spacing: -0.015em; }
 h1 { text-shadow: 0 0 18px var(--glow); }
 h2 { margin-top: 2.8rem; font-size: 1.35rem; }
-h2::before { content: "## "; color: var(--accent); text-shadow: 0 0 10px var(--glow); }
-h3::before { content: "### "; color: var(--accent); }
+h2::before { content: "## "; font-family: var(--mono); font-weight: 500; color: var(--accent); text-shadow: 0 0 10px var(--glow); }
+h3::before { content: "### "; font-family: var(--mono); font-weight: 500; color: var(--accent); }
 table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
 th, td { text-align: left; padding: 0.45rem 0.6rem; border-bottom: 1px dashed var(--border); vertical-align: top; }
 th { color: var(--muted); font: 600 0.78rem var(--mono); text-transform: uppercase; letter-spacing: 0.04em; }
@@ -135,7 +153,7 @@ main { max-width: 940px; margin: 0 auto; padding: 1.5rem 16px 4rem; }
   box-shadow: 4px 4px 0 var(--accent-soft);
 }
 .btn {
-  font: 500 0.82rem var(--mono); cursor: pointer; padding: 0.35rem 0.8rem; border-radius: 3px;
+  font: 600 0.84rem var(--sans); cursor: pointer; padding: 0.35rem 0.8rem; border-radius: 3px;
   border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
   box-shadow: 2px 2px 0 var(--shadow); transition: transform 0.06s, box-shadow 0.06s;
 }
@@ -148,5 +166,10 @@ main { max-width: 940px; margin: 0 auto; padding: 1.5rem 16px 4rem; }
 .lang-rust { --lang: var(--rs); }
 .muted { color: var(--muted); }
 .mono { font-family: var(--mono); }
+/* 7-segment numbers. `.lcd` + data-ghost="88" adds the faint unlit segments behind, like a real LCD. */
+.digits { font-family: var(--digits); font-weight: 700; font-style: normal; letter-spacing: 0.04em; font-variant-numeric: normal; }
+.lcd { position: relative; display: inline-block; }
+.lcd::before { content: attr(data-ghost); position: absolute; inset: 0; opacity: 0.1; text-shadow: none; color: inherit; }
+.unit { font: 500 0.8em var(--mono); color: var(--muted); margin-left: 0.25em; }
 .table-wrap { overflow-x: auto; }
 input[type="range"] { accent-color: var(--accent); }

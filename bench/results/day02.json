@@ -1,0 +1,58 @@
+{
+  "day": 2,
+  "date": "2026-12-02",
+  "machine": "Darwin arm64",
+  "results": {
+    "python": {
+      "part1": {
+        "median_ms": 0.033958,
+        "min_ms": 0.031792,
+        "runs": 300
+      },
+      "part1_mod": {
+        "median_ms": 0.046375,
+        "min_ms": 0.045625,
+        "runs": 300
+      },
+      "part1_laps": {
+        "median_ms": 0.040354,
+        "min_ms": 0.038917,
+        "runs": 300
+      }
+    },
+    "js": {
+      "part1": {
+        "median_ms": 0.0314795,
+        "min_ms": 0.028833,
+        "runs": 300
+      },
+      "part1_mod": {
+        "median_ms": 0.005,
+        "min_ms": 0.004375,
+        "runs": 300
+      },
+      "part1_laps": {
+        "median_ms": 0.0044375000000000005,
+        "min_ms": 0.003875,
+        "runs": 300
+      }
+    },
+    "rust": {
+      "part1": {
+        "median_ms": 0.012875,
+        "min_ms": 0.012083,
+        "runs": 300
+      },
+      "part1_mod": {
+        "median_ms": 0.00125,
+        "min_ms": 0.001208,
+        "runs": 300
+      },
+      "part1_laps": {
+        "median_ms": 0.000583,
+        "min_ms": 0.000541,
+        "runs": 300
+      }
+    }
+  }
+}

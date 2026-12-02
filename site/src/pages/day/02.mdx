@@ -1,0 +1,75 @@
+---
+layout: ../../layouts/Day.astro
+day: 2
+title: Fulminating Farmland
+tags: [modular arithmetic, lookup table, telescoping sum]
+---
+import InputEditor from "../../components/InputEditor.astro";
+import Day02Viz from "../../components/viz/Day02Viz.astro";
+import RunPanel from "../../components/RunPanel.astro";
+import CodeTabs from "../../components/CodeTabs.astro";
+import BenchTable from "../../components/BenchTable.astro";
+
+## The problem (in short)
+
+Waypoints repeat in six colors, `r o y g b v r o y …`. A robot starts on the first red one and follows a program
+of colors, always hopping to the **next** waypoint of that color (same color = a full lap of 6).
+
+- **Part 1:** total distance travelled.
+- **Part 2:** *coming soon.*
+
+## Input
+
+<InputEditor day={2} />
+
+## Watch it
+
+<Day02Viz />
+
+## Algorithm
+
+Only the color index (0–5) of the current position matters, so each step costs O(1) and the whole program O(n).
+Three ways to get each step's distance:
+
+| variant | idea | per step |
+|---|---|---|
+| `part1` | **lookup table** of all 36 `(current, destination)` distances, built once | one hash lookup |
+| `part1_mod` | **modular arithmetic**: `(dest − cur − 1) mod 6 + 1` | subtract + modulo |
+| `part1_laps` | **telescoping sum**: don't compute distances at all | one comparison |
+
+**Why `part1_laps` works.** Each step moves `dest − cur` if the destination is ahead in the cycle, or `dest − cur + 6`
+if it has to wrap around (`dest ≤ cur`). Summing over all steps, the differences cancel pairwise (they *telescope*):
+
+```
+total = Σ (dest_i − cur_i)  + 6 · #wraps
+      = index(last color) − index(start)  + 6 · #wraps
+      = index(last color) + 6 · #wraps
+```
+
+In other words, the total distance is the robot's final position on the strip: full laps plus the offset of the last color.
+In the table above, the wraps are the cells on or below the diagonal.
+
+## Run it: three languages in your browser
+
+<RunPanel day={2} />
+
+## Code
+
+<CodeTabs day={2} />
+
+## Language notes
+
+| | Python | JavaScript | Rust |
+|---|---|---|---|
+| **Table keys** | tuples are hashable: `DIST[(cur, dest)]` | no tuple keys (`Map` compares arrays by reference) → 2-char string `cur + dest`, built anew every step | tuples are hashable: `HashMap<(u8, u8), i64>`; a `[[i64; 6]; 6]` array would be even faster |
+| **Negative modulo** | `-1 % 6 == 5`: `%` follows the divisor's sign | `-1 % 6 === -1`: needs `((a % n) + n) % n` | `-1 % 6 == -1`: use `.rem_euclid(6)` |
+| **Fastest variant** | `part1` (your table!): `sum(map(DIST.__getitem__, zip(…)))` runs the loop in C, while the arithmetic variants are Python-level loops | `part1_laps`: char codes → `Int8Array` lookup, one comparison per step | `part1_laps`: compile-time `const` lookup array, branch-free counting; ~20× faster than the `HashMap` table |
+| **Lesson** | pick the formulation that lets built-ins do the looping | strings as keys are expensive in hot loops | hashing costs more than the arithmetic it replaces |
+
+## Native benchmarks
+
+<BenchTable day={2} />
+
+The real program has only ~1000 steps, so everything takes microseconds. On a generated 1M-step program
+(use the input editor's generator), the gaps open up: Python ~33–48 ms, JS 20–40 ms, Rust 0.45 ms (`part1_laps`)
+to 9.7 ms (`part1` with a `HashMap`).

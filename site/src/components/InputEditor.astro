@@ -82,7 +82,11 @@ const TABS = [
     textarea.placeholder = source === "mine" ? "Paste your puzzle input here…" : "";
     q("[data-help]").textContent = HELP[source];
     const lines = text.trim() ? text.trim().split("\n").length : 0;
-    q("[data-info]").textContent = `${lines.toLocaleString()} lines · ${(text.length / 1024).toFixed(1)} KB`;
+    const info = q("[data-info]");
+    info.innerHTML = `<span class="digits"></span><span class="unit">lines</span> · <span class="digits"></span><span class="unit">KB</span>`;
+    const [l, kb] = info.querySelectorAll(".digits");
+    l.textContent = String(lines);
+    kb.textContent = (text.length / 1024).toFixed(1);
   }
 
   tabs.forEach((t) => (t.onclick = () => setInput(day, t.dataset.src as Source)));
@@ -136,9 +140,10 @@ const TABS = [
 <style>
   .bar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: space-between; }
   .tabs { display: flex; gap: 0.25rem; background: var(--surface-2); padding: 0.2rem; border-radius: 8px; }
-  .tab { font: inherit; font-size: 0.86rem; cursor: pointer; padding: 0.3rem 0.8rem; border: 0; border-radius: 6px; background: none; color: var(--muted); }
+  .tab { font: 600 0.84rem var(--sans); cursor: pointer; padding: 0.3rem 0.8rem; border: 0; border-radius: 6px; background: none; color: var(--muted); }
   .tab[aria-selected="true"] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / 0.15); }
-  .info { font-size: 0.8rem; }
+  .info { font-size: 0.8rem; color: var(--muted); }
+  .info :global(.digits) { color: var(--accent); }
   .help { font-size: 0.8rem; margin: 0.5rem 0; }
   textarea {
     width: 100%; font: 0.8rem/1.35 var(--mono); padding: 0.5rem; resize: vertical;
