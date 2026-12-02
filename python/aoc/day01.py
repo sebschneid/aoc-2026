@@ -55,8 +55,9 @@ def select3(counts: list[int], most: bool) -> list[int]:
 
     JS/Rust do this in one hand-written pass; in Python the C-implemented heapq is faster.
     """
-    seen = (i for i in range(MAX_ID) if counts[i])
-    return (nlargest if most else nsmallest)(3, seen, key=counts.__getitem__)
+    seen_ids = (id_ for id_ in range(MAX_ID) if counts[id_])
+    pick = nlargest if most else nsmallest
+    return pick(3, seen_ids, key=counts.__getitem__)
 
 
 def part1_array(text: str) -> int:
@@ -73,7 +74,8 @@ def part2_array(text: str) -> int:
 def counter3(text: str, most: bool) -> list[int]:
     """Counter over raw strings: the counting loop runs in C, and only 3 strings get parsed."""
     counts = Counter(text.split())
-    return [int(s) for s in (nlargest if most else nsmallest)(3, counts, key=counts.__getitem__)]
+    pick = nlargest if most else nsmallest
+    return [int(id_text) for id_text in pick(3, counts, key=counts.__getitem__)]
 
 
 def part1_counter(text: str) -> int:
@@ -90,7 +92,7 @@ def pandas3(text: str, most: bool) -> list[int]:
     import pandas as pd  # lazy: only these variants need it (Pyodide downloads it on demand)
 
     ids = pd.read_csv(io.StringIO(text), header=None).iloc[:, 0]
-    return [int(i) for i in ids.value_counts(ascending=not most).index[:3]]
+    return [int(id_) for id_ in ids.value_counts(ascending=not most).index[:3]]
 
 
 def part1_pandas(text: str) -> int:

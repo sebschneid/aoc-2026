@@ -9,7 +9,7 @@ import { randInt, shuffle } from "../rng.ts";
 import type { Generator } from "../types.ts";
 
 const MAX_ID = 1000;
-const product = (ids: number[]) => ids.reduce((a, b) => a * b, 1);
+const product = (ids: number[]) => ids.reduce((result, id) => result * id, 1);
 
 // ---------------------------------------------------------------- hash map + sort
 
@@ -26,7 +26,7 @@ export function countMap(input: string): Map<number, number> {
 function sort3(counts: Map<number, number>, most: boolean): number[] {
   const sign = most ? -1 : 1;
   return [...counts]
-    .sort((a, b) => sign * (a[1] - b[1]))
+    .sort(([, countA], [, countB]) => sign * (countA - countB))
     .slice(0, 3)
     .map(([id]) => id);
 }
@@ -41,8 +41,8 @@ function countArray(input: string): Uint16Array {
   const counts = new Uint16Array(MAX_ID);
   let id = 0;
   let inNumber = false;
-  for (let i = 0; i < input.length; i++) {
-    const digit = input.charCodeAt(i) - 48; // '0' = 48
+  for (let charPos = 0; charPos < input.length; charPos++) {
+    const digit = input.charCodeAt(charPos) - 48; // '0' = 48
     if (digit >= 0 && digit <= 9) {
       id = id * 10 + digit;
       inNumber = true;
@@ -58,16 +58,16 @@ function countArray(input: string): Uint16Array {
 
 /** Partial selection in one pass, O(d). Slots with count 0 (IDs that never occur) are skipped. */
 function select3(counts: Uint16Array, most: boolean): number[] {
-  const better = (a: number, b: number) => (most ? a > b : a < b);
+  const better = (count: number, other: number) => (most ? count > other : count < other);
   const best: number[] = [];
   for (let id = 0; id < counts.length; id++) {
     if (counts[id] === 0) continue;
     if (best.length === 3 && !better(counts[id], counts[best[2]])) continue;
     if (best.length === 3) best.pop();
     // insert keeping best[] ordered (at most 3 elements)
-    let k = best.length;
-    while (k > 0 && better(counts[id], counts[best[k - 1]])) k--;
-    best.splice(k, 0, id);
+    let insertAt = best.length;
+    while (insertAt > 0 && better(counts[id], counts[best[insertAt - 1]])) insertAt--;
+    best.splice(insertAt, 0, id);
   }
   return best;
 }
@@ -86,13 +86,13 @@ export const generator: Generator = {
   ],
   note: "Top 3 and bottom 3 counts are made unique, so both answers are well defined.",
   generate({ ids, avg }, rng) {
-    const idPool = shuffle(rng, Array.from({ length: 900 }, (_, i) => 100 + i)).slice(0, ids);
+    const idPool = shuffle(rng, Array.from({ length: 900 }, (_, offset) => 100 + offset)).slice(0, ids);
     const spread = Math.max(1, Math.round(avg / 2));
     const lo = Math.max(4, avg - spread);
     const hi = avg + spread;
     // middle IDs: random counts in [lo, hi]; top 3: hi+3, hi+2, hi+1; bottom 3: 1, 2, 3
-    const counts = idPool.map((_, i) => (i < 3 ? hi + 3 - i : i < 6 ? i - 2 : randInt(rng, lo, hi)));
-    const lines = idPool.flatMap((id, i) => Array<number>(counts[i]).fill(id));
+    const counts = idPool.map((_, rank) => (rank < 3 ? hi + 3 - rank : rank < 6 ? rank - 2 : randInt(rng, lo, hi)));
+    const lines = idPool.flatMap((id, rank) => Array<number>(counts[rank]).fill(id));
     return shuffle(rng, lines).join("\n");
   },
 };
@@ -111,7 +111,7 @@ export function trace(input: string): Day01Trace {
   const counts = countMap(input);
   return {
     ids: input.trim().split(/\s+/).map(Number),
-    distinct: [...counts.keys()].sort((a, b) => a - b),
+    distinct: [...counts.keys()].sort((idA, idB) => idA - idB),
     maxCount: Math.max(...counts.values()),
   };
 }

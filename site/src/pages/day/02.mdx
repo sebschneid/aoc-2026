@@ -42,15 +42,19 @@ first steps of the input selected above.
 **Idea:** there are only 6 × 6 = 36 possible `(current, destination)` pairs. Compute each pair's distance **once**,
 then each step is a single lookup.
 
-1. For every pair, count forward from `cur` to the next waypoint of color `dest`: 1 to 6, where the same color means a full lap.
-2. Walk the program: add `DIST[(cur, dest)]` to the total, then move: `cur = dest`.
+1. For every pair, count forward from `current` to the next waypoint of color `destination`: 1 to 6, where the same color means a full lap.
+2. Walk the program: add `DISTANCE[(current, destination)]` to the total, then move: `current = destination`.
 
 ```python
-DIST = {(c, t): distance(c, t) for c in COLORS for t in COLORS}
-cur, total = "r", 0
-for dest in program:
-    total += DIST[cur, dest]
-    cur = dest
+DISTANCE = {
+    (current, destination): step_distance(current, destination)
+    for current in COLORS
+    for destination in COLORS
+}
+current, total = "r", 0
+for destination in program:
+    total += DISTANCE[current, destination]
+    current = destination
 ```
 
 **Trade-off:** easy to verify against the puzzle (the table *is* the rule), and no arithmetic per step,
@@ -61,17 +65,17 @@ but each step pays for a hash lookup. That's cheap in Python, relatively expensi
 </AlgoCard>
 <AlgoCard name="part1_mod" title="Modular arithmetic" cost="O(n) · no table">
 
-**Idea:** the colors form a cycle of length 6, so the distance forward from index `c` to index `t` is `(t − c) mod 6`,
+**Idea:** the colors form a cycle of length 6, so the distance forward from `current` to `destination` (as indices) is `(destination − current) mod 6`,
 except that 0 must become 6 (same color = full lap). Shifting by one does exactly that:
 
 ```
-distance = (t − c − 1) mod 6 + 1        # 1 … 6
+distance = (destination − current − 1) mod 6 + 1        # 1 … 6
 ```
 
 1. Translate each color to its index: `r=0, o=1, y=2, g=3, b=4, v=5`.
 2. Per step: apply the formula, add it, move.
 
-**Pitfall:** `t − c − 1` can be negative. Python's `%` returns 5 for `-1 % 6`, but JS and Rust return −1,
+**Pitfall:** `destination − current − 1` can be negative. Python's `%` returns 5 for `-1 % 6`, but JS and Rust return −1,
 so they need `((a % n) + n) % n` and `rem_euclid` respectively.
 
 <Day02Steps variant="part1_mod" />
@@ -79,17 +83,17 @@ so they need `((a % n) + n) % n` and `rem_euclid` respectively.
 </AlgoCard>
 <AlgoCard name="part1_laps" title="Count the laps" cost="O(n) · 1 comparison">
 
-**Idea:** don't compute distances at all. Each step moves `dest − cur` if `dest` is ahead in the cycle, or
-`dest − cur + 6` if the robot has to wrap around (`dest ≤ cur`). Summed over all steps, the differences cancel pairwise
+**Idea:** don't compute distances at all. Each step moves `destination − current` if `destination` is ahead in the cycle, or
+`destination − current + 6` if the robot has to wrap around (`destination ≤ current`). Summed over all steps, the differences cancel pairwise
 (a *telescoping sum*):
 
 ```
-total = Σ (dest_i − cur_i) + 6 · #wraps
+total = Σ (destination_i − current_i) + 6 · #wraps
       = index(last) − index(start) + 6 · #wraps
       = index(last) + 6 · #wraps
 ```
 
-1. Walk the program, counting steps where `dest ≤ cur`.
+1. Walk the program, counting steps where `destination ≤ current`.
 2. Answer: index of the last color + 6 × wraps. That's the robot's final position on the strip.
 
 **Trade-off:** fastest (one comparison per step), but you need the insight first. In the distance table above,
@@ -118,16 +122,17 @@ almost only on its diagonal.
 <AlgoCard name="part2" title="Greedy simulation" cost="O(6 n)">
 
 **Idea:** follow the rule literally, reusing part 1's distance table. Keep a count of the remaining instructions per color;
-at each step, try every color that still has instructions and take the one with the largest `DIST[(cur, color)]`.
+at each step, try every color that still has instructions and take the one with the largest `DISTANCE[(current, color)]`.
 
 ```python
-left = Counter(program)
-cur, total = "r", 0
+remaining = Counter(program)
+current, total = "r", 0
 for _ in range(len(program)):
-    nxt = max((c for c in left if left[c]), key=lambda c: DIST[cur, c])
-    total += DIST[cur, nxt]
-    left[nxt] -= 1
-    cur = nxt
+    available = (color for color in remaining if remaining[color])
+    furthest = max(available, key=lambda color: DISTANCE[current, color])
+    total += DISTANCE[current, furthest]
+    remaining[furthest] -= 1
+    current = furthest
 ```
 
 **Trade-off:** obviously correct (it *is* the puzzle's rule), but it does 6 comparisons per step without exploiting
@@ -142,19 +147,19 @@ any structure. In Python it's the slowest variant by far.
 
 1. Count each color.
 2. Walk the groups `r, v, b, g, y, o`, skipping absent colors.
-3. The first instruction of a group is the **transition** from the previous group, `DIST[(prev, group)]`;
+3. The first instruction of a group is the **transition** from the previous group, `DISTANCE[(previous_group, group)]`;
    every further instruction of the same color costs **6**.
 
 ```python
 counts = Counter(program)
-cur, total = "r", 0
-for c in "rvbgyo":
-    if counts[c]:
-        total += DIST[cur, c] + 6 * (counts[c] - 1)
-        cur = c
+current, total = "r", 0
+for color in "rvbgyo":
+    if counts[color]:
+        total += DISTANCE[current, color] + 6 * (counts[color] - 1)
+        current = color
 ```
 
-Red is special only because the robot already stands on red: its "transition" `DIST[r, r]` is 6 as well.
+Red is special only because the robot already stands on red: its "transition" `DISTANCE[r, r]` is 6 as well.
 
 <Day02Steps variant="part2_groups" />
 
@@ -172,7 +177,8 @@ total = 6 · n − offset(last group)      offsets: r=0  v=1  b=2  g=3  y=4  o=5
 The last group is the present color that lies furthest back, the one with the largest offset.
 
 ```python
-total = 6 * len(program) - max(BACKWARD.index(c) for c in set(program))
+last_group_offset = max(BACKWARD.index(color) for color in set(program))
+total = 6 * len(program) - last_group_offset
 ```
 
 **Trade-off:** no counting per color, no table: length + set of colors. Same trick as `part1_laps`, telescoping again.

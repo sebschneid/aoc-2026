@@ -85,7 +85,7 @@ const COLORS = "roygbv";
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  const posAt = (f: number) => (f > 0 ? t.pos[f - 1] : 0);
+  const posAt = (f: number) => (f > 0 ? t.positions[f - 1] : 0);
 
   function countUpTo(frame: number): void {
     if (frame < counted) {
@@ -94,8 +94,8 @@ const COLORS = "roygbv";
       wraps = 0;
     }
     for (; counted < frame; counted++) {
-      counts[(posAt(counted) % 6) * 6 + t.dest[counted]]++;
-      if (t.wrap[counted]) wraps++;
+      counts[(posAt(counted) % 6) * 6 + t.destinations[counted]]++;
+      if (t.wrapped[counted]) wraps++;
     }
   }
 
@@ -138,7 +138,7 @@ const COLORS = "roygbv";
     if (frame > 0 && prev >= first) {
       const x0 = (prev - first + 0.5) * cell;
       const x1 = (cur - first + 0.5) * cell;
-      const wrapped = t.wrap[frame - 1];
+      const wrapped = t.wrapped[frame - 1];
       ctx.strokeStyle = wrapped ? cssVar("--hop") : accent;
       ctx.lineWidth = 2;
       ctx.setLineDash([4, 3]);
@@ -166,7 +166,7 @@ const COLORS = "roygbv";
     countUpTo(frame);
     drawStrip(frame);
     const max = Math.max(1, ...counts);
-    const active = frame > 0 ? (posAt(frame - 1) % 6) * 6 + t.dest[frame - 1] : -1;
+    const active = frame > 0 ? (posAt(frame - 1) % 6) * 6 + t.destinations[frame - 1] : -1;
     cells.forEach((el, i) => {
       el.style.setProperty("--heat", String(counts[i] / max));
       el.classList.toggle("active", i === active);
@@ -191,8 +191,8 @@ const COLORS = "roygbv";
     counted = 0;
     wraps = 0;
     size();
-    player.speed = Math.max(8, Math.min(2000, Math.round(t.dest.length / 20)));
-    player.reset(t.dest.length, t.dest.length); // show the result; ▶ replays
+    player.speed = Math.max(8, Math.min(2000, Math.round(t.destinations.length / 20)));
+    player.reset(t.destinations.length, t.destinations.length); // show the result; ▶ replays
   }
 
   root.querySelectorAll<HTMLButtonElement>("[data-part]").forEach((b) => {

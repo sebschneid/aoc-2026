@@ -2,62 +2,78 @@
 import { COLORS } from "@aoc/js/days/day02.ts";
 
 const BACKWARD = [0, 5, 4, 3, 2, 1]; // r v b g y o
-const mod = (a: number, n: number) => ((a % n) + n) % n;
-const dist = (cur: number, dest: number) => mod(dest - cur - 1, 6) + 1;
-const chip = (i: number) => `<span class="chip c-${COLORS[i]}">${COLORS[i]}</span>`;
-const num = (n: number | string) => `<span class="digits">${n}</span>`;
-const row = (cells: string[], cls = "") => `<tr class="${cls}">${cells.map((c) => `<td>${c}</td>`).join("")}</tr>`;
+const positiveModulo = (value: number, divisor: number) => ((value % divisor) + divisor) % divisor;
+const stepDistance = (current: number, destination: number) => positiveModulo(destination - current - 1, 6) + 1;
+const backwardOffset = (colorIndex: number) => (6 - colorIndex) % 6;
+const chip = (colorIndex: number) => `<span class="chip c-${COLORS[colorIndex]}">${COLORS[colorIndex]}</span>`;
+const num = (value: number | string) => `<span class="digits">${value}</span>`;
+const row = (cells: string[], cssClass = "") =>
+  `<tr class="${cssClass}">${cells.map((cell) => `<td>${cell}</td>`).join("")}</tr>`;
 
-function counts(input: string): number[] {
-  const c = [0, 0, 0, 0, 0, 0];
-  for (const ch of input) {
-    const i = COLORS.indexOf(ch);
-    if (i >= 0) c[i]++;
+function colorCounts(input: string): number[] {
+  const counts = [0, 0, 0, 0, 0, 0];
+  for (const char of input) {
+    const colorIndex = COLORS.indexOf(char);
+    if (colorIndex >= 0) counts[colorIndex]++;
   }
-  return c;
+  return counts;
 }
 
 export function renderPart2(root: HTMLElement, variant: string, input: string): void {
-  const cnt = counts(input);
-  const n = cnt.reduce((a, b) => a + b, 0);
+  const counts = colorCounts(input);
+  const instructionCount = counts.reduce((sum, count) => sum + count, 0);
   const rows: string[] = [];
   let foot = "";
 
   if (variant === "part2") {
     // the first greedy steps: show every remaining option and its distance
-    const left = [...cnt];
-    let pos = 0;
+    const remaining = [...counts];
+    let current = 0;
     let total = 0;
-    for (let k = 0; k < Math.min(6, n); k++) {
-      const opts = [0, 1, 2, 3, 4, 5].filter((c) => left[c]).sort((a, b) => dist(pos, b) - dist(pos, a));
-      const best = opts[0];
-      const shown = opts.map((c, i) => `<span class="opt${i ? "" : " best"}">${chip(c)}${dist(pos, c)}</span>`).join("");
-      total += dist(pos, best);
-      rows.push(row([String(k + 1), chip(pos), shown, `<span class="pick">${COLORS[best]}</span>`, num(total)]));
-      left[best]--;
-      pos = best;
+    for (let step = 0; step < Math.min(6, instructionCount); step++) {
+      const options = [0, 1, 2, 3, 4, 5]
+        .filter((colorIndex) => remaining[colorIndex])
+        .sort((optionA, optionB) => stepDistance(current, optionB) - stepDistance(current, optionA));
+      const furthest = options[0];
+      const shown = options
+        .map((option, rank) => `<span class="opt${rank ? "" : " best"}">${chip(option)}${stepDistance(current, option)}</span>`)
+        .join("");
+      total += stepDistance(current, furthest);
+      rows.push(row([String(step + 1), chip(current), shown, `<span class="pick">${COLORS[furthest]}</span>`, num(total)]));
+      remaining[furthest]--;
+      current = furthest;
     }
-    foot = n > 6 ? `… ${n - 6} more steps, each checking up to 6 options` : "";
+    foot = instructionCount > 6 ? `… ${instructionCount - 6} more steps, each checking up to 6 options` : "";
   } else if (variant === "part2_groups") {
-    let pos = 0;
+    let current = 0;
     let total = 0;
-    for (const c of BACKWARD) {
-      if (!cnt[c]) {
-        rows.push(row([chip(c), "0", "skipped", "", ""], "absent"));
+    for (const group of BACKWARD) {
+      if (!counts[group]) {
+        rows.push(row([chip(group), "0", "skipped", "", ""], "absent"));
         continue;
       }
-      const d = dist(pos, c);
-      total += d + 6 * (cnt[c] - 1);
-      rows.push(row([chip(c), String(cnt[c]), `DIST[${COLORS[pos]}, ${COLORS[c]}] = ${num(d)}`, `+ 6 · ${cnt[c] - 1}`, num(total)]));
-      pos = c;
+      const transition = stepDistance(current, group);
+      total += transition + 6 * (counts[group] - 1);
+      rows.push(
+        row([
+          chip(group),
+          String(counts[group]),
+          `DISTANCE[${COLORS[current]}, ${COLORS[group]}] = ${num(transition)}`,
+          `+ 6 · ${counts[group] - 1}`,
+          num(total),
+        ]),
+      );
+      current = group;
     }
   } else {
-    let last = 0;
-    for (const c of BACKWARD) {
-      if (cnt[c]) last = Math.max(last, (6 - c) % 6);
-      rows.push(row([chip(c), String(cnt[c]), String((6 - c) % 6), ""], cnt[c] ? "" : "absent"));
+    let lastGroupOffset = 0;
+    for (const group of BACKWARD) {
+      if (counts[group]) lastGroupOffset = Math.max(lastGroupOffset, backwardOffset(group));
+      rows.push(row([chip(group), String(counts[group]), String(backwardOffset(group)), ""], counts[group] ? "" : "absent"));
     }
-    foot = `n = ${n}, last group offset = ${last} → 6 · ${n} − ${last} = ${num(6 * n - last)}`;
+    foot =
+      `n = ${instructionCount}, last group offset = ${lastGroupOffset} → ` +
+      `6 · ${instructionCount} − ${lastGroupOffset} = ${num(6 * instructionCount - lastGroupOffset)}`;
   }
   root.querySelector("tbody")!.innerHTML = rows.join("");
   root.querySelector<HTMLElement>("[data-foot]")!.innerHTML = foot;

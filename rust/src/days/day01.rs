@@ -25,7 +25,7 @@ fn count_hashmap(input: &str) -> HashMap<u64, u32> {
 /// Full sort by count, O(d log d), then take three.
 fn sort3(counts: HashMap<u64, u32>, most: bool) -> Vec<u64> {
     let mut pairs: Vec<(u64, u32)> = counts.into_iter().collect();
-    pairs.sort_unstable_by_key(|&(_, c)| if most { u32::MAX - c } else { c });
+    pairs.sort_unstable_by_key(|&(_, count)| if most { u32::MAX - count } else { count });
     pairs[..3].iter().map(|&(id, _)| id).collect()
 }
 
@@ -43,9 +43,9 @@ pub fn part2(input: &str) -> String {
 fn count_array(input: &str) -> [u16; MAX_ID] {
     let mut counts = [0u16; MAX_ID];
     let (mut id, mut in_number) = (0usize, false);
-    for &b in input.as_bytes() {
-        if b.is_ascii_digit() {
-            id = id * 10 + (b - b'0') as usize;
+    for &byte in input.as_bytes() {
+        if byte.is_ascii_digit() {
+            id = id * 10 + (byte - b'0') as usize;
             in_number = true;
         } else if in_number {
             counts[id] += 1;
@@ -60,16 +60,16 @@ fn count_array(input: &str) -> [u16; MAX_ID] {
 
 /// Partial selection in one pass, O(d). Slots with count 0 (IDs that never occur) are skipped.
 fn select3(counts: &[u16; MAX_ID], most: bool) -> Vec<u64> {
-    let better = |a: u16, b: u16| if most { a > b } else { a < b };
+    let better = |count: u16, other: u16| if most { count > other } else { count < other };
     let mut best: Vec<usize> = Vec::with_capacity(4);
-    for (id, &c) in counts.iter().enumerate() {
-        if c == 0 || (best.len() == 3 && !better(c, counts[best[2]])) {
+    for (id, &count) in counts.iter().enumerate() {
+        if count == 0 || (best.len() == 3 && !better(count, counts[best[2]])) {
             continue;
         }
         best.truncate(2.min(best.len()));
         // insert keeping best[] ordered (at most 3 elements)
-        let k = best.iter().position(|&b| better(c, counts[b])).unwrap_or(best.len());
-        best.insert(k, id);
+        let insert_at = best.iter().position(|&other| better(count, counts[other])).unwrap_or(best.len());
+        best.insert(insert_at, id);
     }
     best.into_iter().map(|id| id as u64).collect()
 }

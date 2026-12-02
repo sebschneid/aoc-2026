@@ -5,11 +5,11 @@ interface Props {
 }
 const { variant } = Astro.props;
 const HEAD: Record<Props["variant"], string[]> = {
-  part1: ["#", "pair", "DIST[pair]", "total"],
-  part1_mod: ["#", "cur → dest", "(dest − cur − 1) mod 6 + 1", "total"],
-  part1_laps: ["#", "cur → dest", "dest ≤ cur ?", "wraps"],
+  part1: ["#", "(current, destination)", "DISTANCE[…]", "total"],
+  part1_mod: ["#", "current → destination", "(destination − current − 1) mod 6 + 1", "total"],
+  part1_laps: ["#", "current → destination", "destination ≤ current ?", "wraps"],
   part2: ["#", "at", "options (distance)", "pick", "total"],
-  part2_groups: ["group", "count", "DIST[prev, group]", "+ 6 · (count − 1)", "total"],
+  part2_groups: ["group", "count", "DISTANCE[previous, group]", "+ 6 · (count − 1)", "total"],
   part2_laps: ["color", "count", "backward offset", ""],
 };
 ---
@@ -29,44 +29,44 @@ const HEAD: Record<Props["variant"], string[]> = {
 
   const ROWS = 6;
   const mod = (a: number, n: number) => ((a % n) + n) % n;
-  const chip = (i: number) => `<span class="chip c-${COLORS[i]}">${COLORS[i]}</span>`;
+  const chip = (colorIndex: number) => `<span class="chip c-${COLORS[colorIndex]}">${COLORS[colorIndex]}</span>`;
   const num = (n: number | string) => `<span class="digits">${n}</span>`;
 
   function render(root: HTMLElement): void {
     const variant = root.dataset.steps!;
     if (variant.startsWith("part2")) return renderPart2(root, variant, currentInput(2).text);
-    const t = trace(currentInput(2).text);
+    const steps = trace(currentInput(2).text);
     const rows: string[] = [];
-    let cur = 0;
+    let current = 0;
     let total = 0;
     let wraps = 0;
-    for (let k = 0; k < Math.min(ROWS, t.dest.length); k++) {
-      const dest = t.dest[k];
-      const d = mod(dest - cur - 1, 6) + 1;
-      total += d;
-      const wrap = dest <= cur;
+    for (let step = 0; step < Math.min(ROWS, steps.destinations.length); step++) {
+      const destination = steps.destinations[step];
+      const distance = mod(destination - current - 1, 6) + 1;
+      total += distance;
+      const wrap = destination <= current;
       if (wrap) wraps++;
       const cells =
         variant === "part1"
-          ? [`(${chip(cur)}, ${chip(dest)})`, num(d), num(total)]
+          ? [`(${chip(current)}, ${chip(destination)})`, num(distance), num(total)]
           : variant === "part1_mod"
-            ? [`${chip(cur)}${cur} → ${chip(dest)}${dest}`, `(${dest} − ${cur} − 1) mod 6 + 1 = ${num(d)}`, num(total)]
-            : [`${chip(cur)}${cur} → ${chip(dest)}${dest}`, wrap ? `<b class="yes">yes ↻</b>` : "no", num(wraps)];
-      rows.push(`<tr><td>${k + 1}</td>${cells.map((c) => `<td>${c}</td>`).join("")}</tr>`);
-      cur = dest;
+            ? [`${chip(current)}${current} → ${chip(destination)}${destination}`, `(${destination} − ${current} − 1) mod 6 + 1 = ${num(distance)}`, num(total)]
+            : [`${chip(current)}${current} → ${chip(destination)}${destination}`, wrap ? `<b class="yes">yes ↻</b>` : "no", num(wraps)];
+      rows.push(`<tr><td>${step + 1}</td>${cells.map((cell) => `<td>${cell}</td>`).join("")}</tr>`);
+      current = destination;
     }
     root.querySelector("tbody")!.innerHTML = rows.join("");
 
-    const n = t.dest.length;
-    const last = n ? t.dest[n - 1] : 0;
-    const allWraps = t.wrap.filter(Boolean).length;
+    const n = steps.destinations.length;
+    const last = n ? steps.destinations[n - 1] : 0;
+    const allWraps = steps.wrapped.filter(Boolean).length;
     const foot = root.querySelector<HTMLElement>("[data-foot]")!;
     foot.innerHTML =
       n <= ROWS
         ? ""
         : variant === "part1_laps"
           ? `… all ${n} steps: last = ${COLORS[last]} (${last}), wraps = ${allWraps} → ${last} + 6 · ${allWraps} = ${num(last + 6 * allWraps)}`
-          : `… ${n - ROWS} more steps → total ${num(t.pos[n - 1])}`;
+          : `… ${n - ROWS} more steps → total ${num(steps.positions[n - 1])}`;
   }
 
   const all = () => document.querySelectorAll<HTMLElement>("[data-steps]").forEach(render);
