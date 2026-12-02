@@ -1,5 +1,5 @@
 ---
-/** One solution variant: name, short title, cost, and an explanation (slot, usually Markdown). */
+/** One solution variant inside <AlgoCards>: the tab shows name + title; the body shows cost + explanation. */
 interface Props {
   name: string;
   title: string;
@@ -8,24 +8,18 @@ interface Props {
 const { name, title, cost } = Astro.props;
 ---
 
-<section class="card algo-card" data-card data-name={name} data-title={title}>
-  <header>
-    <code class="name">{name}</code>
-    <span class="title">{title}</span>
-    {cost && <span class="cost mono">{cost}</span>}
-  </header>
+<section class="algo-card" data-card data-name={name} data-title={title} role="tabpanel">
+  {cost && <p class="cost"><span class="label">cost</span><span class="mono">{cost}</span></p>}
   <div class="body"><slot /></div>
 </section>
 
 <style>
-  .algo-card { margin: 0; }
-  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.7rem; padding-bottom: 0.6rem; margin-bottom: 0.6rem; border-bottom: 1px dashed var(--border); }
-  .name { color: var(--accent); background: none; padding: 0; font-size: 0.85rem; }
-  .title { font: 700 1.05rem var(--sans); }
-  .cost { margin-left: auto; font-size: 0.78rem; color: var(--muted); border: 1px solid var(--border); padding: 0 0.4rem; border-radius: 2px; }
+  .cost { float: right; margin: 0 0 0.5rem 1rem; display: flex; gap: 0.4rem; align-items: baseline; font-size: 0.78rem; }
+  .cost .label { font: 600 0.66rem var(--mono); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  .cost .mono { border: 1px solid var(--border); padding: 0 0.45rem; border-radius: 2px; }
   .body { font-size: 0.93rem; }
   .body :global(> :first-child) { margin-top: 0; }
   .body :global(> :last-child) { margin-bottom: 0; }
   .body :global(ol), .body :global(ul) { padding-left: 1.3rem; }
-  .body :global(pre) { font-size: 0.78rem; }
+  .body :global(pre) { font-size: 0.8rem; clear: both; }
 </style>
