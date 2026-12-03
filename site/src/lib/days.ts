@@ -21,6 +21,12 @@ export const DAYS: DayMeta[] = [
     tags: ["modular arithmetic", "telescoping sum", "greedy"],
     summary: "A robot hopping along a colour cycle, then a greedy rearrangement that collapses to a one-line formula.",
   },
+  {
+    day: 3,
+    title: "Foggy Forest",
+    tags: ["grid", "pair enumeration", "bitsets"],
+    summary: "Squares with trees on all four corners: brute force, tree pairs, or whole rows as bit masks.",
+  },
 ];
 
 export const pad = (day: number) => String(day).padStart(2, "0");

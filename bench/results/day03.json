@@ -1,0 +1,63 @@
+{
+  "day": 3,
+  "date": "2026-12-03",
+  "machine": "Darwin arm64",
+  "results": {
+    "python": {
+      "part1": {
+        "median_ms": 2.4446665,
+        "min_ms": 2.414166,
+        "runs": 20
+      },
+      "part1_pairs": {
+        "median_ms": 0.6507505,
+        "min_ms": 0.646625,
+        "runs": 20
+      },
+      "part1_bitset": {
+        "median_ms": 0.9118124999999999,
+        "min_ms": 0.904125,
+        "runs": 20
+      },
+      "part1_numpy": {
+        "median_ms": 1.9673539999999998,
+        "min_ms": 1.945917,
+        "runs": 20
+      }
+    },
+    "js": {
+      "part1": {
+        "median_ms": 0.2888335,
+        "min_ms": 0.235084,
+        "runs": 20
+      },
+      "part1_pairs": {
+        "median_ms": 0.14816600000000002,
+        "min_ms": 0.138708,
+        "runs": 20
+      },
+      "part1_bitset": {
+        "median_ms": 0.261146,
+        "min_ms": 0.247375,
+        "runs": 20
+      }
+    },
+    "rust": {
+      "part1": {
+        "median_ms": 0.10918749999999999,
+        "min_ms": 0.108417,
+        "runs": 20
+      },
+      "part1_pairs": {
+        "median_ms": 0.030083,
+        "min_ms": 0.029875,
+        "runs": 20
+      },
+      "part1_bitset": {
+        "median_ms": 0.0949585,
+        "min_ms": 0.090875,
+        "runs": 20
+      }
+    }
+  }
+}

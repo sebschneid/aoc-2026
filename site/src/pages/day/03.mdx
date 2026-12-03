@@ -1,0 +1,167 @@
+---
+layout: ../../layouts/Day.astro
+day: 3
+title: Foggy Forest
+tags: [grid, pair enumeration, bitsets]
+---
+import InputEditor from "../../components/InputEditor.astro";
+import Day03Viz from "../../components/viz/Day03Viz.astro";
+import RunPanel from "../../components/RunPanel.astro";
+import CodeTabs from "../../components/CodeTabs.astro";
+import BenchTable from "../../components/BenchTable.astro";
+import AlgoCards from "../../components/AlgoCards.astro";
+import AlgoCard from "../../components/AlgoCard.astro";
+
+## The problem (in short)
+
+The input is a grid of trees (`#`) and ground (`.`).
+
+- **Part 1:** count the axis-aligned squares of any size whose four corners are all trees.
+
+## Input
+
+<InputEditor day={3} />
+
+## Watch it
+
+<Day03Viz />
+
+## Algorithm
+
+A square is fixed by its top-left corner `(top, left)` and its side length `size`:
+the corners are `(top, left)`, `(top, left + size)`, `(top + size, left)` and `(top + size, left + size)`.
+On an N × N grid there are about N³/3 candidates (≈ 930 000 for N = 141), but the real grid has only T ≈ 1 400 trees
+(7 %). The variants differ in **which candidates they try at all**:
+
+<AlgoCards>
+<AlgoCard name="part1" title="Every tree × every size" cost="O(T · N)">
+
+**Idea:** the straightforward search. Only trees can be a top-left corner; for each one, try every size that still
+fits in the grid and look up the other three corners.
+
+```python
+for (top, left) in trees:
+    for size in 1 … min(height − top, width − left) − 1:
+        if tree(top, left + size) and tree(top + size, left) and tree(top + size, left + size):
+            squares += 1
+```
+
+**Trade-off:** obviously correct and needs no extra memory. But it tries ~N sizes per tree, and on a sparse grid
+almost all of them fail at the first lookup.
+
+</AlgoCard>
+<AlgoCard name="part1_pairs" title="Tree pairs in a row" cost="O(Σ trees per row²)">
+
+**Idea:** the **top edge** of a square is two trees in the same row, and their distance *is* the size. So instead of
+guessing sizes, enumerate pairs of trees per row; each pair leaves exactly one row to check.
+
+1. For each row, list its tree columns (sorted, by construction).
+2. For each pair `left < right`: `size = right − left`. Stop early when `top + size` leaves the grid,
+   since further partners only get wider.
+3. Check `tree(top + size, left)` and `tree(top + size, right)`.
+
+```python
+for top, row in enumerate(rows):
+    trees = [x for x, cell in enumerate(row) if cell == "#"]
+    for i, left in enumerate(trees):
+        for right in trees[i + 1:]:
+            size = right − left
+            if top + size >= height: break
+            if tree(top + size, left) and tree(top + size, right): squares += 1
+```
+
+**Trade-off:** with ~10 trees per row, that's ~45 pairs per row instead of ~1 400 (tree, size) combinations.
+It gets worse as density grows: on a 50 % grid, a row has ~N²/8 pairs.
+
+</AlgoCard>
+<AlgoCard name="part1_bitset" title="Rows as bit masks" cost="O(N² · N / 64)">
+
+**Idea:** flip the loops. Fix two rows `top` and `top + size`. A column holds a tree **in both rows** iff its bit is set in
+`shared = row[top] & row[top + size]`. A square needs two such columns exactly `size` apart, so
+`shared & (shared >> size)` marks the left edge of every square of this size between these rows.
+
+```python
+masks = [int(row[::-1].replace("#", "1").replace(".", "0"), 2) for row in rows]  # bit x = column x
+for size in 1 … N − 1:
+    for top in 0 … N − 1 − size:
+        shared = masks[top] & masks[top + size]
+        squares += (shared & shared >> size).bit_count()
+```
+
+**Trade-off:** ~N²/2 row pairs, each handling 64 columns per machine word (one `AND` and one `POPCNT`), independent
+of the density. On sparse grids `part1_pairs` touches less; on dense ones this is 10–30× faster than the others.
+
+</AlgoCard>
+<AlgoCard name="part1_numpy" title="Convolution (your idea, Python)" cost="O(N³) vectorized">
+
+**Your idea:** convert the grid to 0/1, convolve with a kernel per size, and count the positions where the sum is 4.
+**This works, with one fix:** the kernel needs ones **only at its four corners**, not along its whole border.
+A border kernel would also sum the trees along the edges, so 4 could mean "any 4 trees somewhere on the frame".
+Sizes run from 2 × 2 (`size = 1`) up to N × N, using `valid` mode so the kernel always lies fully inside the grid.
+
+```
+kernel for size 3:   1 0 0 1
+                     0 0 0 0
+                     0 0 0 0
+                     1 0 0 1
+```
+
+Correlating with a 4-point kernel is the same as adding **four shifted copies** of the grid. With booleans,
+"sum == 4" becomes an `AND`. NumPy has no 2-D convolution, but slicing does exactly this:
+
+```python
+grid = np.array([list(row) for row in rows]) == "#"
+for size in range(1, N):
+    corners = grid[:-size, :-size] & grid[:-size, size:] & grid[size:, :-size] & grid[size:, size:]
+    squares += corners.sum()
+```
+
+**Trade-off:** this is `part1_bitset` with one byte per cell instead of one bit. Same O(N³) cell checks, run in C.
+A literal `scipy.signal.convolve2d` would multiply the **whole** k × k kernel at every position, zeros included:
+≈ N⁵/30 operations, minutes instead of milliseconds. `fftconvolve` or the slices above avoid that.
+
+</AlgoCard>
+</AlgoCards>
+
+**Edge cases:** squares of side 0 (a single tree) don't count. Non-square inputs work too: all variants use height
+and width separately.
+
+## Run it: three languages in your browser
+
+<RunPanel day={3} />
+
+## Code
+
+<CodeTabs day={3} />
+
+## Language notes
+
+| | Python | JavaScript | Rust |
+|---|---|---|---|
+| **Bit masks** | `int` is arbitrarily wide: a 141-column row is one number; `&`, `>>`, `int.bit_count()` run in C over the whole row | 32-bit bit ops only (`Number`); a row is a `Uint32Array` of words, the shift pulls bits from the next word by hand, `x << 32` is `x << 0` | `u64` words, `count_ones()` compiles to a single `POPCNT` instruction |
+| **Popcount** | `int.bit_count()` (3.10+) | no built-in: SWAR bit trick (`Math.clz32` only counts leading zeros) | `count_ones()` |
+| **Grid storage** | list of strings: `row[x] == "#"` compares 1-char strings | flat `Uint8Array`, index `y * width + x` | `Vec<&[u8]>`: byte slices of the input, no copy |
+| **Fastest on your input** | `part1_pairs`: least Python bytecode per square | `part1_pairs` | `part1_pairs` |
+| **Fastest on dense grids** | `part1_bitset` (5 ms at 300², 50 %): faster than Rust's `part1` | `part1_bitset` | `part1_bitset` (0.6 ms) |
+| **NumPy** | `part1_numpy`: one line per size, but allocates four N² temporaries per size; Pyodide must download numpy | – | – |
+
+## Native benchmarks
+
+<BenchTable day={3} />
+
+On the real 141² grid everything takes well under 3 ms, and `part1_pairs` wins in every language because the grid
+is sparse. The input editor's generator shows how this changes:
+
+| generated grid | variant | Python | JS | Rust |
+|---|---|--:|--:|--:|
+| 1000², 7 % trees | `part1` | 1000 ms | 43 ms | 22 ms |
+| | `part1_pairs` | 115 ms | 9.5 ms | 3.6 ms |
+| | `part1_bitset` | 65 ms | 44 ms | 10 ms |
+| | `part1_numpy` | 180 ms | – | – |
+| 300², 50 % trees | `part1` | 233 ms | 26 ms | 18 ms |
+| | `part1_pairs` | 155 ms | 18 ms | 11 ms |
+| | `part1_bitset` | 5.0 ms | 2.2 ms | 0.64 ms |
+| | `part1_numpy` | 10 ms | – | – |
+
+**Which algorithm wins depends on the data:** pairs for sparse grids, bitsets for dense ones.
+**Python's big integers are a free bitset:** on the dense grid, Python's `part1_bitset` beats Rust's `part1` by 3.5×.

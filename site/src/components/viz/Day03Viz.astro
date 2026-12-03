@@ -1,0 +1,180 @@
+---
+import PlayerControls from "../PlayerControls.astro";
+---
+
+<div class="card viz" data-day03>
+  <div class="stats">
+    <div><span class="label">squares found</span><span class="digits" data-found>0</span></div>
+    <div><span class="label">size</span><span class="digits" data-size>–</span></div>
+    <div><span class="label">grid</span><span class="mono" data-grid></span></div>
+  </div>
+  <div class="canvas-wrap"><canvas></canvas></div>
+  <p class="caption mono" data-caption></p>
+  <p class="caption mono muted" data-hover>&nbsp;</p>
+  <PlayerControls />
+  <p class="muted hint">
+    One frame per square, in the order <code>part1_pairs</code> finds them (row by row, left to right).
+    <span class="key"><i style="background:var(--muted)"></i>tree</span>
+    <span class="key"><i style="background:var(--accent)"></i>corner of a square found so far</span>
+    <span class="key"><i style="background:var(--path)"></i>current square</span> · hover a cell for details.
+  </p>
+</div>
+
+<script>
+  import { trace, type Day03Trace } from "@aoc/js/days/day03.ts";
+  import { Player, bindControls } from "../../viz/player";
+  import { cssVar } from "../../viz/grid";
+  import { currentInput, onInputChange } from "../../lib/input";
+
+  const root = document.querySelector<HTMLElement>("[data-day03]")!;
+  const canvas = root.querySelector("canvas")!;
+  const ctx = canvas.getContext("2d")!;
+  const q = (sel: string) => root.querySelector<HTMLElement>(sel)!;
+  const [caption, hoverEl, foundEl, sizeEl, gridEl] = ["[data-caption]", "[data-hover]", "[data-found]", "[data-size]", "[data-grid]"].map(q);
+
+  // The grid lives in an offscreen bitmap (one pixel per cell) that is scaled up when drawn,
+  // so a 3000 × 3000 input costs no more per frame than the real 141 × 141 one.
+  const bitmap = document.createElement("canvas");
+  const bitmapCtx = bitmap.getContext("2d")!;
+  let pixels: ImageData;
+  let t: Day03Trace;
+  let cell = 1; // CSS pixels per grid cell
+  /** How many found squares each cell is a corner of, for frames < applied. */
+  let cornerCounts = new Uint32Array(0);
+  let applied = 0;
+
+  const rgb = (hex: string): [number, number, number] => {
+    const value = parseInt(hex.replace("#", "").slice(0, 6), 16);
+    return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+  };
+  let colors: Record<"floor" | "tree" | "corner", [number, number, number]>;
+
+  function paint(index: number): void {
+    const color = cornerCounts[index] ? colors.corner : t.cells[index] ? colors.tree : colors.floor;
+    pixels.data.set([...color, 255], index * 4);
+  }
+
+  function corners(squareIndex: number): number[] {
+    const [top, left, size] = t.squares.subarray(squareIndex * 3, squareIndex * 3 + 3);
+    const topLeft = top * t.width + left;
+    const bottomLeft = topLeft + size * t.width;
+    return [topLeft, topLeft + size, bottomLeft, bottomLeft + size];
+  }
+
+  /** Bring the corner counts to `frame` (incrementally forward, rebuilt when seeking back). */
+  function applyTo(frame: number): void {
+    if (frame < applied) {
+      cornerCounts.fill(0);
+      for (let index = 0; index < t.cells.length; index++) paint(index);
+      applied = 0;
+    }
+    for (; applied < frame; applied++) {
+      for (const index of corners(applied)) {
+        cornerCounts[index]++;
+        paint(index);
+      }
+    }
+  }
+
+  function size(): void {
+    const available = canvas.parentElement!.clientWidth;
+    cell = Math.min(24, available / t.width);
+    const dpr = window.devicePixelRatio || 1;
+    canvas.style.width = `${cell * t.width}px`;
+    canvas.style.height = `${cell * t.height}px`;
+    canvas.width = Math.round(cell * t.width * dpr);
+    canvas.height = Math.round(cell * t.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function render(frame: number): void {
+    const stored = t.squares.length / 3;
+    applyTo(frame);
+    bitmapCtx.putImageData(pixels, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(bitmap, 0, 0, t.width * cell, t.height * cell);
+
+    foundEl.textContent = String(frame);
+    gridEl.textContent = `${t.width} × ${t.height}`;
+    if (frame === 0 || frame > stored) {
+      sizeEl.textContent = "–";
+      caption.textContent = frame ? "" : t.total ? "Press ▶ to scan." : "Part 1: no squares.";
+      return;
+    }
+    const [top, left, side] = t.squares.subarray((frame - 1) * 3, frame * 3);
+    // current square: outline through the corner centers, corners filled
+    const half = cell / 2;
+    ctx.strokeStyle = cssVar("--path");
+    ctx.lineWidth = Math.max(1.5, cell / 4);
+    ctx.strokeRect(left * cell + half, top * cell + half, side * cell, side * cell);
+    ctx.fillStyle = cssVar("--path");
+    for (const index of corners(frame - 1)) {
+      const marker = Math.max(cell, 5);
+      const x = (index % t.width) * cell + half - marker / 2;
+      const y = Math.floor(index / t.width) * cell + half - marker / 2;
+      ctx.fillRect(x, y, marker, marker);
+    }
+    sizeEl.textContent = String(side);
+    const more = t.total > stored ? ` (animation shows the first ${stored.toLocaleString()})` : "";
+    caption.textContent =
+      frame === stored
+        ? `Part 1: ${t.total.toLocaleString()} squares${more}.`
+        : `Square ${frame}/${t.total}: top-left (x ${left}, y ${top}), side ${side}.`;
+  }
+
+  const player = new Player(0, render, () => updateControls());
+  const updateControls = bindControls(root, player);
+
+  function load(text: string): void {
+    try {
+      t = trace(text);
+    } catch {
+      caption.textContent = "Could not parse this input.";
+      return;
+    }
+    colors = { floor: rgb(cssVar("--surface")), tree: rgb(cssVar("--muted")), corner: rgb(cssVar("--accent")) };
+    bitmap.width = t.width;
+    bitmap.height = t.height;
+    pixels = bitmapCtx.createImageData(t.width, t.height);
+    cornerCounts = new Uint32Array(t.cells.length);
+    applied = 1; // forces a full repaint below
+    applyTo(0);
+    size();
+    const stored = t.squares.length / 3;
+    player.speed = Math.max(player.speed, Math.round(stored / 10));
+    player.reset(stored, stored); // show the result first; ▶ replays from the start
+  }
+
+  canvas.addEventListener("mousemove", (ev) => {
+    const x = Math.floor(ev.offsetX / cell);
+    const y = Math.floor(ev.offsetY / cell);
+    if (x < 0 || y < 0 || x >= t.width || y >= t.height) return;
+    const index = y * t.width + x;
+    hoverEl.textContent = t.cells[index]
+      ? `(x ${x}, y ${y}): tree, corner of ${cornerCounts[index]} square(s) so far`
+      : `(x ${x}, y ${y}): ground`;
+  });
+  canvas.addEventListener("mouseleave", () => (hoverEl.textContent = " "));
+  onInputChange(() => load(currentInput(3).text));
+  window.addEventListener("resize", () => {
+    size();
+    render(player.frame);
+  });
+  // theme switch: colors are baked into the bitmap, so reload
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => load(currentInput(3).text));
+  load(currentInput(3).text);
+</script>
+
+<style>
+  .stats { display: flex; flex-wrap: wrap; gap: 1.5rem; margin-bottom: 0.6rem; }
+  .stats div { display: flex; flex-direction: column; }
+  .stats .label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+  .stats .digits { font-size: 1.4rem; color: var(--accent); }
+  .stats .mono { font-size: 1rem; padding-top: 0.25rem; }
+  .canvas-wrap { width: 100%; }
+  canvas { display: block; border-radius: 3px; cursor: crosshair; }
+  .caption { margin: 0.5rem 0 0; font-size: 0.86rem; min-height: 1.4em; }
+  .hint { font-size: 0.8rem; margin: 0.5rem 0 0; }
+  .key { white-space: nowrap; margin-left: 0.4rem; }
+  .key i { display: inline-block; width: 0.8em; height: 0.8em; border-radius: 2px; vertical-align: -0.05em; margin-right: 0.3em; }
+</style>

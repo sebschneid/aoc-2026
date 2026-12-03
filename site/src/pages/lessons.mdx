@@ -10,6 +10,9 @@ A running list of what each day taught about algorithms and the three languages.
 - **Data structure beats language:** with the same hash-map algorithm, JS is no faster than Python; a counting array makes it 10× faster. ([Day 01](../day/01/))
 - **Look for telescoping sums:** if each step adds `next − current` (+ a constant on wrap-around), the total depends only on the end state and the number of wraps. ([Day 02](../day/02/))
 - **Before simulating a greedy rule, ask what order it produces.** On Day 2 it consumes colors in fixed groups, so only the counts matter, and the simulation collapses to `6·n − offset`. ([Day 02](../day/02/))
+- **Enumerate what the data has, not what the space allows:** on a sparse grid, pairs of trees fix a square's size, which is far fewer candidates than (corner, size). On a dense grid the opposite holds; the best algorithm depends on the input's density. ([Day 03](../day/03/))
+- **Bitsets turn a row of cells into one word:** `a & b` intersects 64 columns at once, popcount counts them. "Four corners are set" becomes `shared & shared >> size`. ([Day 03](../day/03/))
+- **A convolution with a sparse kernel is just shifted copies.** A 4-point kernel = 4 slices ANDed together; a dense `convolve2d` would waste work on the zeros. ([Day 03](../day/03/))
 - **Small bounded keys → counting array** instead of a hash map; **top-k → partial selection** (heap / `select_nth`) instead of a full sort. Watch out for zero slots: an array holds keys that never occurred. ([Day 01](../day/01/))
 
 ## Python
@@ -18,6 +21,7 @@ A running list of what each day taught about algorithms and the three languages.
 - Built-ins that loop in C (`Counter`, `str.split`, `sorted`) beat "better" algorithms written as Python loops. Skip work entirely when possible, e.g. count strings without parsing them to `int`. ([Day 01](../day/01/))
 - `%` follows the divisor's sign (`-1 % 6 == 5`), so cyclic arithmetic needs no special care. ([Day 02](../day/02/))
 - Pick the formulation that lets built-ins do the looping: a dict lookup via `sum(map(d.__getitem__, zip(…)))` beats "cheaper" arithmetic in a Python loop. ([Day 02](../day/02/))
+- `int` is an arbitrarily wide bitset: `&`, `>>` and `int.bit_count()` process a whole grid row in C. On dense grids this beats a compiled brute force. ([Day 03](../day/03/))
 - pandas is fast once loaded, but `import pandas` costs seconds: not worth it for small inputs or the browser. ([Day 01](../day/01/))
 
 ## JavaScript
@@ -27,6 +31,7 @@ A running list of what each day taught about algorithms and the three languages.
 - Typed arrays (`Uint16Array`, `Int32Array`) as counting arrays are ~7× faster than `Map` with sort. ([Day 01](../day/01/))
 - `%` keeps the dividend's sign (`-1 % 6 === -1`). For cyclic indices use `((a % n) + n) % n`. ([Day 02](../day/02/))
 - Building string keys (`a + b`) in a hot loop is expensive; prefer integer keys or typed-array lookups. ([Day 02](../day/02/))
+- Bit operations are 32-bit only and there is no popcount; `x << 32` is `x << 0`. Multi-word bitsets need `Uint32Array` and manual carries. ([Day 03](../day/03/))
 - `Number` is a float64. Integers above 2^53 lose precision; `BigInt` is exact but slow.
 
 ## Rust
@@ -34,4 +39,5 @@ A running list of what each day taught about algorithms and the three languages.
 - Use indices instead of references for graphs and grids. It keeps the borrow checker happy and is cache-friendly.
 - The default `HashMap` hasher (SipHash) is slow for small integer keys; prefer arrays or `FxHashMap`. For top-k, a single pass (or `select_nth_unstable`) avoids a full sort. ([Day 01](../day/01/))
 - `%` keeps the dividend's sign; `rem_euclid` is the always-non-negative modulo. Lookup tables can be built at compile time with a `const` block. ([Day 02](../day/02/))
+- `u64::count_ones()` is a single `POPCNT` instruction, which makes bitset algorithms very cheap. ([Day 03](../day/03/))
 - Run benchmarks with `--release`. Debug builds are often 10–50× slower.

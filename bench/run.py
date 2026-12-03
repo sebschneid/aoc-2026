@@ -25,7 +25,7 @@ def commands(day: int, input_path: Path, runs: int, budget: float) -> dict[str, 
     cargo = CARGO if Path(CARGO).exists() else "cargo"
     return {
         "python": ["uv", "run", "--project", "python", "-q", "aoc", *common],
-        "js": ["node_modules/.bin/tsx", "js/src/cli.ts", *common],
+        "js": ["node", "--import", "tsx", "js/src/cli.ts", *common],
         "rust": [cargo, "run", "--release", "-q", "--manifest-path", "rust/Cargo.toml", "--", *common],
     }
 
