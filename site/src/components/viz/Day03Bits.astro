@@ -1,0 +1,268 @@
+---
+/** Interactive bit-mask explainer for part1_bitset / part2_bitset on the selected input. */
+interface Props {
+  mode: "part1" | "part2";
+}
+const { mode } = Astro.props;
+---
+
+<div class="bits" data-day03-bits data-mode={mode}>
+  <div class="sliders">
+    <label><span class="mono">y</span> <input type="range" data-param="y" min="0" value="0" /> <output class="mono"></output></label>
+    {
+      mode === "part1" ? (
+        <label><span class="mono">size</span> <input type="range" data-param="size" min="1" value="1" /> <output class="mono"></output></label>
+      ) : (
+        <>
+          <label><span class="mono">dx</span> <input type="range" data-param="dx" min="1" value="1" /> <output class="mono"></output></label>
+          <label><span class="mono">dy</span> <input type="range" data-param="dy" min="0" value="0" /> <output class="mono"></output></label>
+        </>
+      )
+    }
+    <button class="btn" data-next title="Advance y (then the shift) to the next combination with at least one square">next hit ▸</button>
+  </div>
+  <code class="formula" data-formula></code>
+  <div class="strip-wrap"><canvas></canvas></div>
+  <p class="mono muted readout" data-readout>&nbsp;</p>
+</div>
+
+<script>
+  import { parseGrid, type Grid } from "@aoc/js/days/day03.ts";
+  import { cssVar } from "../../viz/grid";
+  import { currentInput, onInputChange } from "../../lib/input";
+
+  /** One drawn mask: bit x = `source[x + offset]` (offset > 0 is `>>`, < 0 is `<<`). */
+  interface Strip {
+    label: string;
+    source: Uint8Array;
+    offset: number;
+    result?: boolean;
+  }
+
+  const LABEL_WIDTH = 150;
+  const ROW = 14; // px per sub-row
+  const GAP = 10;
+
+  for (const root of document.querySelectorAll<HTMLElement>("[data-day03-bits]")) setup(root);
+
+  function setup(root: HTMLElement): void {
+    const mode = root.dataset.mode as "part1" | "part2";
+    const canvas = root.querySelector("canvas")!;
+    const ctx = canvas.getContext("2d")!;
+    const formula = root.querySelector<HTMLElement>("[data-formula]")!;
+    const readout = root.querySelector<HTMLElement>("[data-readout]")!;
+    const inputs = Object.fromEntries(
+      [...root.querySelectorAll<HTMLInputElement>("[data-param]")].map((input) => [input.dataset.param!, input]),
+    );
+    let grid: Grid;
+    let strips: Strip[] = [];
+    let hover = -1;
+
+    const value = (name: string) => Number(inputs[name].value);
+    const row = (y: number) => grid.cells.subarray(y * grid.width, (y + 1) * grid.width);
+    const and = (...masks: Uint8Array[]) => masks[0].map((_, x) => (masks.every((mask) => mask[x]) ? 1 : 0));
+    const shifted = (mask: Uint8Array, offset: number) => mask.map((_, x) => mask[x + offset] ?? 0);
+    const shiftText = (offset: number) => (offset > 0 ? ` >> ${offset}` : offset < 0 ? ` << ${-offset}` : "");
+
+    /** Valid ranges: all rows used must exist. */
+    function clamp(): void {
+      const height = grid.height;
+      if (mode === "part1") {
+        inputs.size.max = String(Math.max(1, height - 1));
+        inputs.y.max = String(Math.max(0, height - 1 - value("size")));
+      } else {
+        inputs.dx.max = String(Math.max(1, height - 1));
+        inputs.dy.max = String(Math.max(0, height - 1 - value("dx")));
+        inputs.y.max = String(Math.max(0, height - 1 - value("dx") - value("dy")));
+      }
+      for (const input of Object.values(inputs)) {
+        if (Number(input.value) > Number(input.max)) input.value = input.max;
+        (input.nextElementSibling as HTMLOutputElement).value = input.value;
+      }
+    }
+
+    function build(): void {
+      const y = value("y");
+      if (mode === "part1") {
+        const size = value("size");
+        const shared = and(row(y), row(y + size));
+        strips = [
+          { label: `row[${y}]`, source: row(y), offset: 0 },
+          { label: `row[${y + size}]`, source: row(y + size), offset: 0 },
+          { label: "shared = AND", source: shared, offset: 0 },
+          { label: `shared >> ${size}`, source: shared, offset: size },
+          { label: "shared & (…)", source: and(shared, shifted(shared, size)), offset: 0, result: true },
+        ];
+        formula.textContent = `shared = row[${y}] & row[${y + size}];  squares += popcount(shared & shared >> ${size})`;
+      } else {
+        const [dx, dy] = [value("dx"), value("dy")];
+        const terms = [
+          { label: `P     row[${y}]`, source: row(y), offset: 0 },
+          { label: `P+v   row[${y + dy}]${shiftText(dx)}`, source: row(y + dy), offset: dx },
+          { label: `P+v+w row[${y + dy + dx}]${shiftText(dx - dy)}`, source: row(y + dy + dx), offset: dx - dy },
+          { label: `P+w   row[${y + dx}]${shiftText(-dy)}`, source: row(y + dx), offset: -dy },
+        ];
+        const result = and(...terms.map((term) => shifted(term.source, term.offset)));
+        strips = [...terms, { label: "AND of all 4", source: result, offset: 0, result: true }];
+        formula.textContent =
+          `squares += popcount(row[${y}] & row[${y + dy}]${shiftText(dx)} & row[${y + dy + dx}]${shiftText(dx - dy)}` +
+          ` & row[${y + dx}]${shiftText(-dy)})`;
+      }
+    }
+
+    const stripHeight = (strip: Strip) => (strip.offset ? 2 * ROW + 8 : ROW);
+
+    function draw(): void {
+      const available = canvas.parentElement!.clientWidth;
+      const cell = Math.max(0.5, (available - LABEL_WIDTH) / grid.width);
+      const height = strips.reduce((sum, strip) => sum + stripHeight(strip) + GAP, 0);
+      const dpr = window.devicePixelRatio || 1;
+      canvas.style.width = `${available}px`;
+      canvas.style.height = `${height}px`;
+      canvas.width = Math.round(available * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const [text, muted, surface, bitOn, hop, path] = ["--text", "--muted", "--surface-2", "--accent", "--hop", "--path"].map(cssVar);
+      const columnX = (x: number) => LABEL_WIDTH + x * cell;
+      const result = strips[strips.length - 1].source;
+
+      ctx.font = "12px JetBrains Mono, ui-monospace, monospace";
+      ctx.textBaseline = "middle";
+      let top = 0;
+      const drawBits = (bits: ArrayLike<number>, y: number, color: string, alpha = 1) => {
+        ctx.fillStyle = surface;
+        ctx.fillRect(LABEL_WIDTH, y, grid.width * cell, ROW);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = color;
+        for (let x = 0; x < grid.width; x++) {
+          if (bits[x]) ctx.fillRect(columnX(x) + (cell > 3 ? 0.5 : 0), y + 1, Math.max(0.8, cell - (cell > 3 ? 1 : 0)), ROW - 2);
+        }
+        ctx.globalAlpha = 1;
+      };
+      // guides through every strip where the result has a square
+      ctx.fillStyle = path;
+      ctx.globalAlpha = 0.18;
+      for (let x = 0; x < grid.width; x++) if (result[x]) ctx.fillRect(columnX(x), 0, Math.max(1, cell), canvas.clientHeight);
+      ctx.globalAlpha = 1;
+
+      for (const strip of strips) {
+        ctx.fillStyle = strip.result ? path : text;
+        if (strip.offset) {
+          // source row faintly on top, shifted copy below, slanted connectors = the shift
+          ctx.fillStyle = muted;
+          ctx.fillText(strip.label.replace(/ (>>|<<) \d+$/, ""), 0, top + ROW / 2);
+          ctx.fillStyle = text;
+          ctx.fillText(strip.label.match(/(>>|<<) \d+$/)?.[0] ?? "", 0, top + ROW + 8 + ROW / 2);
+          drawBits(strip.source, top, muted, 0.55);
+          const shiftedBits = shifted(strip.source, strip.offset);
+          ctx.strokeStyle = hop;
+          ctx.globalAlpha = 0.6;
+          ctx.lineWidth = 1;
+          for (let x = 0; x < grid.width; x++) {
+            if (!shiftedBits[x]) continue;
+            ctx.beginPath();
+            ctx.moveTo(columnX(x + strip.offset) + cell / 2, top + ROW);
+            ctx.lineTo(columnX(x) + cell / 2, top + ROW + 8);
+            ctx.stroke();
+          }
+          ctx.globalAlpha = 1;
+          drawBits(shiftedBits, top + ROW + 8, bitOn);
+        } else {
+          ctx.fillText(strip.label, 0, top + ROW / 2);
+          drawBits(strip.source, top, strip.result ? path : bitOn);
+        }
+        top += stripHeight(strip) + GAP;
+      }
+      if (hover >= 0) {
+        ctx.strokeStyle = text;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(columnX(hover), 0.5, Math.max(1, cell), canvas.clientHeight - 1);
+      }
+      const count = result.reduce((sum, bit) => sum + bit, 0);
+      readout.textContent =
+        hover >= 0
+          ? `column x = ${hover}: ` +
+            strips
+              .map((strip) => `${strip.result ? "→ " : ""}${(strip.source[hover + strip.offset] ?? 0) ? 1 : 0}`)
+              .join("  ") +
+            (result[hover] ? "  ✓ square with P = (" + hover + ", " + value("y") + ")" : "")
+          : `popcount = ${count} square${count === 1 ? "" : "s"} for this ${mode === "part1" ? "row pair" : "row and edge vector"} · hover a column`;
+    }
+
+    function update(): void {
+      clamp();
+      build();
+      draw();
+    }
+
+    /** The parameter tuple in scan order: y fastest, then the shift parameters. */
+    function nextHit(): void {
+      const height = grid.height;
+      const names = mode === "part1" ? ["y", "size"] : ["y", "dy", "dx"];
+      for (let guard = 0; guard < 50_000; guard++) {
+        // increment like an odometer, respecting the dependent ranges
+        let carry = true;
+        for (const name of names) {
+          if (!carry) break;
+          const next = value(name) + 1;
+          clamp();
+          if (next <= Number(inputs[name].max)) {
+            inputs[name].value = String(next);
+            carry = false;
+          } else {
+            inputs[name].value = inputs[name].min;
+          }
+        }
+        if (carry) {
+          for (const name of names) inputs[name].value = inputs[name].min; // wrapped around
+        }
+        clamp();
+        build();
+        if (strips[strips.length - 1].source.some(Boolean) || height < 2) break;
+      }
+      draw();
+    }
+
+    function load(): void {
+      try {
+        grid = parseGrid(currentInput(3).text);
+      } catch {
+        readout.textContent = "Could not parse this input.";
+        return;
+      }
+      for (const input of Object.values(inputs)) input.value = input.min;
+      clamp();
+      build();
+      if (!strips[strips.length - 1].source.some(Boolean)) nextHit();
+      else draw();
+    }
+
+    for (const input of Object.values(inputs)) input.oninput = update;
+    root.querySelector<HTMLButtonElement>("[data-next]")!.onclick = nextHit;
+    canvas.addEventListener("mousemove", (ev) => {
+      const cell = (canvas.clientWidth - LABEL_WIDTH) / grid.width;
+      const x = Math.floor((ev.offsetX - LABEL_WIDTH) / cell);
+      hover = x >= 0 && x < grid.width ? x : -1;
+      draw();
+    });
+    canvas.addEventListener("mouseleave", () => {
+      hover = -1;
+      draw();
+    });
+    onInputChange(load);
+    window.addEventListener("resize", draw);
+    load();
+  }
+</script>
+
+<style>
+  .bits { margin: 1rem 0 0.5rem; padding: 0.8rem; border: 1px dashed var(--border); border-radius: 4px; }
+  .sliders { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; align-items: center; margin-bottom: 0.5rem; }
+  .sliders label { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; }
+  .sliders input { width: 120px; accent-color: var(--accent); }
+  .sliders output { min-width: 2.5em; font-size: 0.85rem; }
+  .formula { display: block; font-size: 0.78rem; margin-bottom: 0.6rem; overflow-wrap: anywhere; }
+  .strip-wrap { width: 100%; }
+  canvas { display: block; cursor: crosshair; }
+  .readout { font-size: 0.78rem; margin: 0.4rem 0 0; min-height: 1.3em; }
+</style>

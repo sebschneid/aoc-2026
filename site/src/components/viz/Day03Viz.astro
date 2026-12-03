@@ -1,36 +1,71 @@
 ---
 import PlayerControls from "../PlayerControls.astro";
+
+const PICKS = [
+  { part: "Part 1", variants: [["part1", "brute force"], ["part1_pairs", "pairs"], ["part1_bitset", "bitset"]] },
+  { part: "Part 2", variants: [["part2", "brute force"], ["part2_pairs", "pairs"], ["part2_bitset", "bitset"]] },
+];
 ---
 
 <div class="card viz" data-day03>
+  <div class="pickers">
+    {
+      PICKS.map(({ part, variants }) => (
+        <div class="parts" role="tablist" aria-label={part}>
+          <span class="part-label mono">{part}</span>
+          {variants.map(([name, label]) => (
+            <button class="part" data-variant={name} aria-selected={String(name === "part1_pairs")} title={name}>
+              {label}
+            </button>
+          ))}
+        </div>
+      ))
+    }
+  </div>
+  <p class="how" data-how></p>
   <div class="stats">
-    <div><span class="label">squares found</span><span class="digits" data-found>0</span></div>
-    <div><span class="label">size</span><span class="digits" data-size>–</span></div>
-    <div><span class="label">grid</span><span class="mono" data-grid></span></div>
+    <div><span class="label" data-step-label>steps</span><span class="digits" data-steps>0</span></div>
+    <div><span class="label">squares</span><span class="digits big" data-found>0</span></div>
+    <div><span class="label" data-current-label>current</span><span class="mono current" data-current>–</span></div>
   </div>
   <div class="canvas-wrap"><canvas></canvas></div>
   <p class="caption mono" data-caption></p>
   <p class="caption mono muted" data-hover>&nbsp;</p>
   <PlayerControls />
-  <p class="muted hint">
-    One frame per square, in the order <code>part1_pairs</code> finds them (row by row, left to right).
-    <span class="key"><i style="background:var(--muted)"></i>tree</span>
-    <span class="key"><i style="background:var(--accent)"></i>corner of a square found so far</span>
-    <span class="key"><i style="background:var(--path)"></i>current square</span> · hover a cell for details.
-  </p>
+  <p class="muted hint" data-legend></p>
 </div>
 
 <script>
-  import { trace, type Day03Trace } from "@aoc/js/days/day03.ts";
+  import { trace, STEP, type Day03Trace } from "@aoc/js/days/day03.ts";
   import { Player, bindControls } from "../../viz/player";
   import { cssVar } from "../../viz/grid";
   import { currentInput, onInputChange } from "../../lib/input";
+
+  const HOW: Record<string, string> = {
+    part1: "For every tree P, try every size: look up top-right, bottom-left, bottom-right until one is ground.",
+    part1_pairs: "Two trees in the same row are a candidate top edge: their distance is the size, two lookups below decide.",
+    part1_bitset:
+      "One step = one pair of rows (top, top + size). AND the two rows → shared tree columns; shared & shared >> size → squares.",
+    part2: "For every tree P, try every edge vector v = (dx, dy): look up P+v, P+v+w, P+w until one is ground.",
+    part2_pairs: "Every pair of trees (P, Q) with Q right of and not above P is a candidate edge v = Q − P: look up P+w and Q+w.",
+    part2_bitset:
+      "One step = one edge vector v: for every row, AND four row masks shifted by 0, dx, dx − dy, −dy. All squares with this v at once.",
+  };
+  const NAMES = ["P", "P+v", "P+v+w", "P+w"];
 
   const root = document.querySelector<HTMLElement>("[data-day03]")!;
   const canvas = root.querySelector("canvas")!;
   const ctx = canvas.getContext("2d")!;
   const q = (sel: string) => root.querySelector<HTMLElement>(sel)!;
-  const [caption, hoverEl, foundEl, sizeEl, gridEl] = ["[data-caption]", "[data-hover]", "[data-found]", "[data-size]", "[data-grid]"].map(q);
+  const caption = q("[data-caption]");
+  const hoverEl = q("[data-hover]");
+  const stepsEl = q("[data-steps]");
+  const stepLabel = q("[data-step-label]");
+  const foundEl = q("[data-found]");
+  const currentEl = q("[data-current]");
+  const currentLabel = q("[data-current-label]");
+  const howEl = q("[data-how]");
+  const legend = q("[data-legend]");
 
   // The grid lives in an offscreen bitmap (one pixel per cell) that is scaled up when drawn,
   // so a 3000 × 3000 input costs no more per frame than the real 141 × 141 one.
@@ -38,38 +73,43 @@ import PlayerControls from "../PlayerControls.astro";
   const bitmapCtx = bitmap.getContext("2d")!;
   let pixels: ImageData;
   let t: Day03Trace;
+  let text = "";
+  let variant = "part1_pairs";
   let cell = 1; // CSS pixels per grid cell
-  /** How many found squares each cell is a corner of, for frames < applied. */
+  /** How many found squares each cell is a corner of, up to `applied` squares. */
   let cornerCounts = new Uint32Array(0);
   let applied = 0;
 
-  const rgb = (hex: string): [number, number, number] => {
+  type RGB = [number, number, number];
+  const rgb = (hex: string): RGB => {
     const value = parseInt(hex.replace("#", "").slice(0, 6), 16);
     return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
   };
-  let colors: Record<"floor" | "tree" | "corner", [number, number, number]>;
+  let colors: Record<"floor" | "tree" | "corner", RGB>;
+
+  const stepCount = () => t.steps.length / STEP;
+  const squaresAfter = (frame: number) => (frame > 0 ? t.steps[(frame - 1) * STEP + 5] : 0);
+  const fmt = (value: number) => value.toLocaleString("en-US");
+  const xy = (index: number) => [index % t.width, Math.floor(index / t.width)];
+  const center = (index: number) => {
+    const [x, y] = xy(index);
+    return [(x + 0.5) * cell, (y + 0.5) * cell];
+  };
 
   function paint(index: number): void {
     const color = cornerCounts[index] ? colors.corner : t.cells[index] ? colors.tree : colors.floor;
     pixels.data.set([...color, 255], index * 4);
   }
 
-  function corners(squareIndex: number): number[] {
-    const [top, left, size] = t.squares.subarray(squareIndex * 3, squareIndex * 3 + 3);
-    const topLeft = top * t.width + left;
-    const bottomLeft = topLeft + size * t.width;
-    return [topLeft, topLeft + size, bottomLeft, bottomLeft + size];
-  }
-
-  /** Bring the corner counts to `frame` (incrementally forward, rebuilt when seeking back). */
-  function applyTo(frame: number): void {
-    if (frame < applied) {
+  /** Bring the corner counts to the first `count` found squares (forward incrementally, back by rebuilding). */
+  function applySquares(count: number): void {
+    if (count < applied) {
       cornerCounts.fill(0);
       for (let index = 0; index < t.cells.length; index++) paint(index);
       applied = 0;
     }
-    for (; applied < frame; applied++) {
-      for (const index of corners(applied)) {
+    for (; applied < count; applied++) {
+      for (const index of t.squares.subarray(applied * 4, applied * 4 + 4)) {
         cornerCounts[index]++;
         paint(index);
       }
@@ -87,47 +127,156 @@ import PlayerControls from "../PlayerControls.astro";
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
+  function outline(corners: ArrayLike<number>, color: string, width: number, dashed = false): void {
+    ctx.beginPath();
+    for (let corner = 0; corner < 4; corner++) {
+      const [x, y] = center(corners[corner]);
+      corner ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    }
+    ctx.closePath();
+    ctx.setLineDash(dashed ? [4, 3] : []);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  function marker(index: number, fill: string | null, stroke: string, radius: number): void {
+    const [x, y] = center(index);
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, 2 * Math.PI);
+    if (fill) {
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  /** Found squares of one step (bitset kinds), outlined. */
+  function stepSquares(frame: number): number[][] {
+    const squares: number[][] = [];
+    for (let square = squaresAfter(frame - 1); square < squaresAfter(frame); square++) {
+      squares.push([...t.squares.subarray(square * 4, square * 4 + 4)]);
+    }
+    return squares;
+  }
+
+  function drawCorners(frame: number): string {
+    const record = t.steps.subarray((frame - 1) * STEP, frame * STEP);
+    const corners = record.subarray(0, 4);
+    const known = record[4];
+    const isSquare = squaresAfter(frame) > squaresAfter(frame - 1);
+    const [ok, err, path, muted] = ["--ok", "--err", "--path", "--muted"].map(cssVar);
+    outline(corners, isSquare ? path : muted, isSquare ? Math.max(2, cell / 3) : 1.5, !isSquare);
+    const radius = Math.max(3, cell * 0.45);
+    let verdict = "";
+    for (let corner = 0; corner < 4; corner++) {
+      const index = corners[corner];
+      if (!(known >> corner & 1)) {
+        marker(index, null, muted, radius); // never looked up
+      } else if (t.cells[index]) {
+        marker(index, ok, ok, radius);
+      } else {
+        marker(index, err, err, radius);
+        verdict = `${NAMES[corner]} is ground ✗`;
+      }
+    }
+    const [px, py] = xy(corners[0]);
+    const [vx, vy] = xy(corners[1]);
+    const lookups = [...Array(4).keys()].filter((corner) => known >> corner & 1).length - (t.variant.endsWith("pairs") ? 2 : 1);
+    currentLabel.textContent = "P · edge v";
+    currentEl.textContent = `(${px}, ${py}) · (${vx - px}, ${vy - py})`;
+    return `P (${px}, ${py}), v = (${vx - px}, ${vy - py}): ${lookups} lookup${lookups === 1 ? "" : "s"}, ${
+      isSquare ? `square #${squaresAfter(frame)} ✓` : verdict
+    }`;
+  }
+
+  function drawRows(frame: number): string {
+    const record = t.steps.subarray((frame - 1) * STEP, frame * STEP);
+    const [top, side] = record;
+    const width = t.width * cell;
+    ctx.fillStyle = cssVar("--hop");
+    ctx.globalAlpha = 0.22;
+    for (const row of [top, top + side]) ctx.fillRect(0, row * cell, width, cell);
+    ctx.globalAlpha = 1;
+    // shared columns: a tree in both rows
+    let shared = 0;
+    ctx.fillStyle = cssVar("--hop");
+    for (let x = 0; x < t.width; x++) {
+      if (t.cells[top * t.width + x] && t.cells[(top + side) * t.width + x]) {
+        shared++;
+        for (const row of [top, top + side]) ctx.fillRect(x * cell, row * cell, cell, cell);
+      }
+    }
+    const squares = stepSquares(frame);
+    for (const square of squares) outline(square, cssVar("--path"), Math.max(2, cell / 3));
+    currentLabel.textContent = "rows · size";
+    currentEl.textContent = `${top} & ${top + side} · ${side}`;
+    return `rows ${top} & ${top + side}: shared = ${shared} column${shared === 1 ? "" : "s"}, shared & shared >> ${side} → ${squares.length} square${squares.length === 1 ? "" : "s"}`;
+  }
+
+  function drawVectors(frame: number): string {
+    const record = t.steps.subarray((frame - 1) * STEP, frame * STEP);
+    const [dx, dy] = record;
+    // template: the edge vector drawn at the first position of P where the square fits
+    const at = (x: number, y: number) => y * t.width + x;
+    const template = [at(dy, 0), at(dy + dx, dy), at(dx, dy + dx), at(0, dx)];
+    outline(template, cssVar("--hop"), 1.5, true);
+    const squares = stepSquares(frame);
+    for (const square of squares) outline(square, cssVar("--path"), Math.max(2, cell / 3));
+    currentLabel.textContent = "edge v";
+    currentEl.textContent = `(${dx}, ${dy})`;
+    return `v = (${dx}, ${dy}): rows AND-ed with shifts 0, ${dx}, ${dx - dy}, ${-dy} → ${squares.length} square${squares.length === 1 ? "" : "s"}`;
+  }
+
   function render(frame: number): void {
-    const stored = t.squares.length / 3;
-    applyTo(frame);
+    applySquares(squaresAfter(frame));
     bitmapCtx.putImageData(pixels, 0, 0);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(bitmap, 0, 0, t.width * cell, t.height * cell);
 
-    foundEl.textContent = String(frame);
-    gridEl.textContent = `${t.width} × ${t.height}`;
-    if (frame === 0 || frame > stored) {
-      sizeEl.textContent = "–";
-      caption.textContent = frame ? "" : t.total ? "Press ▶ to scan." : "Part 1: no squares.";
+    stepsEl.textContent = fmt(frame);
+    foundEl.textContent = fmt(squaresAfter(frame));
+    if (frame === 0) {
+      currentEl.textContent = "–";
+      caption.textContent = "Press ▶ to run.";
       return;
     }
-    const [top, left, side] = t.squares.subarray((frame - 1) * 3, frame * 3);
-    // current square: outline through the corner centers, corners filled
-    const half = cell / 2;
-    ctx.strokeStyle = cssVar("--path");
-    ctx.lineWidth = Math.max(1.5, cell / 4);
-    ctx.strokeRect(left * cell + half, top * cell + half, side * cell, side * cell);
-    ctx.fillStyle = cssVar("--path");
-    for (const index of corners(frame - 1)) {
-      const marker = Math.max(cell, 5);
-      const x = (index % t.width) * cell + half - marker / 2;
-      const y = Math.floor(index / t.width) * cell + half - marker / 2;
-      ctx.fillRect(x, y, marker, marker);
-    }
-    sizeEl.textContent = String(side);
-    const more = t.total > stored ? ` (animation shows the first ${stored.toLocaleString()})` : "";
+    const step =
+      t.kind === "corners" ? drawCorners(frame) : t.kind === "rows" ? drawRows(frame) : drawVectors(frame);
+    const unit = t.kind === "corners" ? "candidates" : t.kind === "rows" ? "row pairs" : "edge vectors";
     caption.textContent =
-      frame === stored
-        ? `Part 1: ${t.total.toLocaleString()} squares${more}.`
-        : `Square ${frame}/${t.total}: top-left (x ${left}, y ${top}), side ${side}.`;
+      frame < stepCount()
+        ? step
+        : t.complete
+          ? `${t.variant}: ${fmt(t.totalSteps)} ${unit} → ${fmt(t.totalSquares)} squares. Last step: ${step}`
+          : `Animation stops after ${fmt(stepCount())} ${unit} (the full run needs far more; the run panel below has the answer). Last step: ${step}`;
   }
 
   const player = new Player(0, render, () => updateControls());
   const updateControls = bindControls(root, player);
 
-  function load(text: string): void {
+  function describe(): void {
+    howEl.textContent = HOW[variant];
+    stepLabel.textContent = t.kind === "corners" ? "candidates" : t.kind === "rows" ? "row pairs" : "edge vectors";
+    const key = (color: string, label: string, round = false) =>
+      `<span class="key"><i style="background:var(${color});${round ? "border-radius:50%" : ""}"></i>${label}</span>`;
+    legend.innerHTML = [
+      key("--muted", "tree"),
+      key("--accent", "corner of a square found so far"),
+      ...(t.kind === "corners"
+        ? [key("--ok", "looked up: tree", true), key("--err", "looked up: ground", true), key("--path", "square found")]
+        : t.kind === "rows"
+          ? [key("--hop", "the two rows; solid = shared tree column"), key("--path", "squares from this pair")]
+          : [key("--hop", "edge vector (dashed)"), key("--path", "squares with this vector")]),
+    ].join(" ");
+  }
+
+  function load(): void {
     try {
-      t = trace(text);
+      t = trace(text, variant);
     } catch {
       caption.textContent = "Could not parse this input.";
       return;
@@ -137,14 +286,21 @@ import PlayerControls from "../PlayerControls.astro";
     bitmap.height = t.height;
     pixels = bitmapCtx.createImageData(t.width, t.height);
     cornerCounts = new Uint32Array(t.cells.length);
-    applied = 1; // forces a full repaint below
-    applyTo(0);
+    applied = 1; // forces a full repaint
+    applySquares(0);
     size();
-    const stored = t.squares.length / 3;
-    player.speed = Math.max(player.speed, Math.round(stored / 10));
-    player.reset(stored, stored); // show the result first; ▶ replays from the start
+    describe();
+    player.speed = Math.max(10, Math.round(stepCount() / 20)); // a full run in ~20 s; slower via the slider
+    player.reset(stepCount(), stepCount()); // show the result first; ▶ replays from the start
   }
 
+  root.querySelectorAll<HTMLButtonElement>("[data-variant]").forEach((button) => {
+    button.onclick = () => {
+      variant = button.dataset.variant!;
+      root.querySelectorAll("[data-variant]").forEach((other) => other.setAttribute("aria-selected", String(other === button)));
+      load();
+    };
+  });
   canvas.addEventListener("mousemove", (ev) => {
     const x = Math.floor(ev.offsetX / cell);
     const y = Math.floor(ev.offsetY / cell);
@@ -155,26 +311,37 @@ import PlayerControls from "../PlayerControls.astro";
       : `(x ${x}, y ${y}): ground`;
   });
   canvas.addEventListener("mouseleave", () => (hoverEl.textContent = " "));
-  onInputChange(() => load(currentInput(3).text));
+  onInputChange(() => {
+    text = currentInput(3).text;
+    load();
+  });
   window.addEventListener("resize", () => {
     size();
     render(player.frame);
   });
-  // theme switch: colors are baked into the bitmap, so reload
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => load(currentInput(3).text));
-  load(currentInput(3).text);
+  // theme switch: colors are baked into the bitmap, so rebuild it
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", load);
+  text = currentInput(3).text;
+  load();
 </script>
 
 <style>
-  .stats { display: flex; flex-wrap: wrap; gap: 1.5rem; margin-bottom: 0.6rem; }
-  .stats div { display: flex; flex-direction: column; }
-  .stats .label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
-  .stats .digits { font-size: 1.4rem; color: var(--accent); }
-  .stats .mono { font-size: 1rem; padding-top: 0.25rem; }
+  .pickers { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; margin-bottom: 0.5rem; }
+  .parts { display: inline-flex; align-items: center; gap: 0.25rem; background: var(--surface-2); padding: 0.2rem; border-radius: 8px; }
+  .part-label { font-size: 0.72rem; color: var(--muted); padding: 0 0.4rem; }
+  .part { font: 600 0.82rem var(--sans); cursor: pointer; padding: 0.3rem 0.7rem; border: 0; border-radius: 6px; background: none; color: var(--muted); }
+  .part[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / 0.2), inset 0 -2px 0 var(--accent); }
+  .how { font-size: 0.88rem; margin: 0 0 0.6rem; min-height: 2.6em; }
+  .stats { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; align-items: baseline; margin-bottom: 0.5rem; }
+  .stats > div { display: flex; flex-direction: column; }
+  .label { font: 500 0.7rem var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .stats .digits { font-size: 1.1rem; color: var(--text); }
+  .stats .big { font-size: 1.7rem; color: var(--accent); text-shadow: 0 0 14px var(--glow); }
+  .stats .current { font-size: 0.95rem; }
   .canvas-wrap { width: 100%; }
   canvas { display: block; border-radius: 3px; cursor: crosshair; }
-  .caption { margin: 0.5rem 0 0; font-size: 0.86rem; min-height: 1.4em; }
+  .caption { margin: 0.5rem 0 0; font-size: 0.84rem; min-height: 1.4em; }
   .hint { font-size: 0.8rem; margin: 0.5rem 0 0; }
-  .key { white-space: nowrap; margin-left: 0.4rem; }
-  .key i { display: inline-block; width: 0.8em; height: 0.8em; border-radius: 2px; vertical-align: -0.05em; margin-right: 0.3em; }
+  .hint :global(.key) { white-space: nowrap; margin-right: 0.6rem; }
+  .hint :global(.key i) { display: inline-block; width: 0.8em; height: 0.8em; border-radius: 2px; vertical-align: -0.05em; margin-right: 0.3em; }
 </style>

@@ -12,6 +12,8 @@ A running list of what each day taught about algorithms and the three languages.
 - **Before simulating a greedy rule, ask what order it produces.** On Day 2 it consumes colors in fixed groups, so only the counts matter, and the simulation collapses to `6·n − offset`. ([Day 02](../day/02/))
 - **Enumerate what the data has, not what the space allows:** on a sparse grid, pairs of trees fix a square's size, which is far fewer candidates than (corner, size). On a dense grid the opposite holds; the best algorithm depends on the input's density. ([Day 03](../day/03/))
 - **Bitsets turn a row of cells into one word:** `a & b` intersects 64 columns at once, popcount counts them. "Four corners are set" becomes `shared & shared >> size`. ([Day 03](../day/03/))
+- **Count each object exactly once via a canonical representative.** A rotated square has four edges, which are one vector turned by 0/90/180/270°; requiring that vector to point right and not up picks exactly one of them. ([Day 03](../day/03/))
+- **Short-circuiting is a hidden optimization:** on a 7 % grid, 93 % of brute-force candidates fail at the first lookup, so O(T · N²) brute force is only ~2× slower than O(T²) pairs. ([Day 03](../day/03/))
 - **A convolution with a sparse kernel is just shifted copies.** A 4-point kernel = 4 slices ANDed together; a dense `convolve2d` would waste work on the zeros. ([Day 03](../day/03/))
 - **Small bounded keys → counting array** instead of a hash map; **top-k → partial selection** (heap / `select_nth`) instead of a full sort. Watch out for zero slots: an array holds keys that never occurred. ([Day 01](../day/01/))
 

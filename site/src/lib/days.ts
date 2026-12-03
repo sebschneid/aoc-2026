@@ -24,8 +24,8 @@ export const DAYS: DayMeta[] = [
   {
     day: 3,
     title: "Foggy Forest",
-    tags: ["grid", "pair enumeration", "bitsets"],
-    summary: "Squares with trees on all four corners: brute force, tree pairs, or whole rows as bit masks.",
+    tags: ["grid", "geometry", "pair enumeration", "bitsets"],
+    summary: "Squares with trees on all four corners, then rotated ones: brute force, tree pairs, or shifted row bit masks.",
   },
 ];
 

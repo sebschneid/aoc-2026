@@ -5,57 +5,107 @@
   "results": {
     "python": {
       "part1": {
-        "median_ms": 2.4446665,
-        "min_ms": 2.414166,
+        "median_ms": 2.6539580000000003,
+        "min_ms": 2.458208,
         "runs": 20
       },
       "part1_pairs": {
-        "median_ms": 0.6507505,
-        "min_ms": 0.646625,
+        "median_ms": 0.682187,
+        "min_ms": 0.647625,
         "runs": 20
       },
       "part1_bitset": {
-        "median_ms": 0.9118124999999999,
-        "min_ms": 0.904125,
+        "median_ms": 0.941021,
+        "min_ms": 0.908666,
         "runs": 20
       },
       "part1_numpy": {
-        "median_ms": 1.9673539999999998,
-        "min_ms": 1.945917,
+        "median_ms": 2.0937710000000003,
+        "min_ms": 1.963083,
+        "runs": 20
+      },
+      "part2": {
+        "median_ms": 80.33222950000001,
+        "min_ms": 74.389833,
+        "runs": 20
+      },
+      "part2_pairs": {
+        "median_ms": 37.5029165,
+        "min_ms": 36.817,
+        "runs": 20
+      },
+      "part2_bitset": {
+        "median_ms": 120.292771,
+        "min_ms": 116.6865,
+        "runs": 20
+      },
+      "part2_numpy": {
+        "median_ms": 51.702875,
+        "min_ms": 51.264708,
         "runs": 20
       }
     },
     "js": {
       "part1": {
-        "median_ms": 0.2888335,
-        "min_ms": 0.235084,
+        "median_ms": 0.284312,
+        "min_ms": 0.243583,
         "runs": 20
       },
       "part1_pairs": {
-        "median_ms": 0.14816600000000002,
-        "min_ms": 0.138708,
+        "median_ms": 0.1803545,
+        "min_ms": 0.163875,
         "runs": 20
       },
       "part1_bitset": {
-        "median_ms": 0.261146,
-        "min_ms": 0.247375,
+        "median_ms": 0.3072915,
+        "min_ms": 0.302083,
+        "runs": 20
+      },
+      "part2": {
+        "median_ms": 5.344375,
+        "min_ms": 5.309167,
+        "runs": 20
+      },
+      "part2_pairs": {
+        "median_ms": 4.4667085,
+        "min_ms": 4.418125,
+        "runs": 20
+      },
+      "part2_bitset": {
+        "median_ms": 21.201124999999998,
+        "min_ms": 20.785792,
         "runs": 20
       }
     },
     "rust": {
       "part1": {
-        "median_ms": 0.10918749999999999,
-        "min_ms": 0.108417,
+        "median_ms": 0.1843755,
+        "min_ms": 0.182416,
         "runs": 20
       },
       "part1_pairs": {
-        "median_ms": 0.030083,
-        "min_ms": 0.029875,
+        "median_ms": 0.0572705,
+        "min_ms": 0.0555,
         "runs": 20
       },
       "part1_bitset": {
-        "median_ms": 0.0949585,
-        "min_ms": 0.090875,
+        "median_ms": 0.15818749999999998,
+        "min_ms": 0.156792,
+        "runs": 20
+      },
+      "part2": {
+        "median_ms": 3.5975,
+        "min_ms": 2.941666,
+        "runs": 20
+      },
+      "part2_pairs": {
+        "median_ms": 1.5104795,
+        "min_ms": 1.468542,
+        "runs": 20
+      },
+      "part2_bitset": {
+        "median_ms": 5.0913129999999995,
+        "min_ms": 4.923542,
         "runs": 20
       }
     }
